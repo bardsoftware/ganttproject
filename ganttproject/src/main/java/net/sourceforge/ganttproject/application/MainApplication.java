@@ -83,6 +83,8 @@ public class MainApplication implements IPlatformRunnable {
           var cliApp = new CommandLineExportApplication();
           cliApp.export(appBuilder.getCliArgs(), project, ((GanttProject) project).getUIFacade());
           GanttProject.doQuitApplication(true);
+          // There is no window to close in the command line mode, so we terminate JavaFX explicitly.
+          javafx.application.Platform.exit();
         });
         return Unit.INSTANCE;
       });

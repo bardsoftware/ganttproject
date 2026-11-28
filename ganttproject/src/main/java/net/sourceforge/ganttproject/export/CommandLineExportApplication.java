@@ -19,6 +19,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 package net.sourceforge.ganttproject.export;
 
 import biz.ganttproject.LoggerApi;
+import biz.ganttproject.app.JobMonitorModel;
+import biz.ganttproject.app.JobState;
+import kotlin.Unit;
 import com.beust.jcommander.Parameter;
 import com.beust.jcommander.converters.FileConverter;
 import kotlin.coroutines.EmptyCoroutineContext;
@@ -115,7 +118,18 @@ public class CommandLineExportApplication {
     final CountDownLatch latch = new CountDownLatch(1);
     try {
       ExportFinalizationJob finalizationJob = exportedFiles -> latch.countDown();
-      exporter.run((CoroutineScope) () -> EmptyCoroutineContext.INSTANCE, outputFile, finalizationJob, null);
+      var jobMonitor = new JobMonitorModel();
+      jobMonitor.getProcessState().addWatcher(evt -> {
+        if (evt.getNewValue() instanceof JobState.ProcessFailed failed) {
+          var error = failed.getError();
+          if (error != null) {
+            consoleUI.showErrorDialog(error);
+          }
+          latch.countDown();
+        }
+        return Unit.INSTANCE;
+      });
+      exporter.run((CoroutineScope) () -> EmptyCoroutineContext.INSTANCE, outputFile, finalizationJob, jobMonitor);
       latch.await();
     } catch (Exception e) {
       consoleUI.showErrorDialog(e);

@@ -26,6 +26,7 @@ import biz.ganttproject.core.option.ObservableString
 import biz.ganttproject.lib.fx.hbox
 import biz.ganttproject.lib.fx.vbox
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getError
 import com.github.michaelbull.result.onFailure
 import javafx.beans.property.SimpleStringProperty
 import javafx.geometry.Pos
@@ -64,7 +65,10 @@ sealed class JobState {
   // A job with the given title has started.
   data class JobStarted(val title: String) : JobState()
   // The process failed.
-  data class ProcessFailed(val result: Result<IStatus, Exception>) : JobState()
+  data class ProcessFailed(val result: Result<IStatus, Exception>) : JobState() {
+    // Java-friendly accessor: Result is a value class which is not usable from Java code.
+    val error: Exception? get() = result.getError()
+  }
 }
 
 /**

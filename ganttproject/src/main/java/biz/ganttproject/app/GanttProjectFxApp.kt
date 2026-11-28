@@ -48,6 +48,13 @@ class GanttProjectFxApp : Application() {
 
   lateinit var ganttProject: GanttProject
   lateinit var stage: Stage
+  var isWindowVisible = true
+
+  private fun onWindowReady() {
+    ganttProject.viewManager.init(ganttProject.ganttViewProvider, ganttProject.resourceViewProvider)
+    APP_LOGGER.debug("onWindowReady(): resolving the barrier...")
+    ganttProject.uiFacade.windowOpenedBarrier.resolve(true)
+  }
 
   override fun start(stage: Stage) {
     this.stage = stage
@@ -93,9 +100,7 @@ class GanttProjectFxApp : Application() {
       stage.height = initialGeometry.height
       APP_LOGGER.debug("... app scene done.")
       stage.onShown = EventHandler {
-        ganttProject.viewManager.init(ganttProject.ganttViewProvider, ganttProject.resourceViewProvider)
-        APP_LOGGER.debug("onShown(): resolving the barrier...")
-        ganttProject.uiFacade.windowOpenedBarrier.resolve(true)
+        onWindowReady()
         FXThread.runLater(1000) {
           // Some window managers ignore the position and the maximized state requested before the window is mapped,
           // so we apply the geometry once again.
@@ -147,8 +152,14 @@ class GanttProjectFxApp : Application() {
         }
       }
 
-      APP_LOGGER.debug("... showing the stage.")
-      stage.show()
+      if (isWindowVisible) {
+        APP_LOGGER.debug("... showing the stage.")
+        stage.show()
+      } else {
+        // E.g. in the command line mode we don't need the window, but the rest of the app waits for it to be opened.
+        APP_LOGGER.debug("... the stage is not shown.")
+        onWindowReady()
+      }
       APP_LOGGER.debug("... done.")
     } catch (ex: Exception) {
       ex.printStackTrace()

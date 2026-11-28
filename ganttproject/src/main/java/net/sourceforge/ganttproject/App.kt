@@ -58,10 +58,17 @@ fun main(args: Array<String>) {
   }.launch()
 }
 
-fun startUiApp(configure: (GanttProject) -> Unit = {}) {
+fun startUiApp(isWindowVisible: Boolean = true, configure: (GanttProject) -> Unit = {}) {
   APP_LOGGER.debug("Starting the UI.")
   Platform.setImplicitExit(true)
+  // The calling thread has the plugin framework class loader as its context class loader. We need it on the
+  // JavaFX Application Thread too, e.g. for DataFlavor which loads classes through the context class loader.
+  // When the splash is shown, the FX thread is started from the calling thread and inherits it, but in the
+  // command line mode it is started from a coroutine worker thread which has the system class loader.
+  val contextClassLoader = Thread.currentThread().contextClassLoader
   applicationBarrier.await { ganttProjectFxApp ->
+      Thread.currentThread().contextClassLoader = contextClassLoader
+      ganttProjectFxApp.isWindowVisible = isWindowVisible
       Thread.setDefaultUncaughtExceptionHandler { t, e ->
         APP_LOGGER.error("Uncaught exception", exception = e)
         e.printStackTrace()
@@ -85,6 +92,7 @@ fun startUiApp(configure: (GanttProject) -> Unit = {}) {
       }
   }
   val job = GlobalScope.launch {
+    Thread.currentThread().contextClassLoader = contextClassLoader
     // This hack was borrowed from StackOverflow: https://stackoverflow.com/questions/31219169/javafx-application-name-on-gnome/54467323#54467323
     LauncherImpl.launchApplication(
       GanttProjectFxApp::class.java,
@@ -216,7 +224,7 @@ class AppBuilder(args: Array<String>) {
 
   fun launch() {
     runBeforeUiCommands.forEach { cmd -> cmd() }
-    startUiApp { ganttProject: GanttProject ->
+    startUiApp(isWindowVisible = !isCli()) { ganttProject: GanttProject ->
       ganttProject.updater = org.eclipse.core.runtime.Platform.getUpdater() ?: DummyUpdater
       ganttProject.uiFacade.onWindowOpened {
         APP_LOGGER.debug("Window opened. Running afterWindowOpened commands.")
