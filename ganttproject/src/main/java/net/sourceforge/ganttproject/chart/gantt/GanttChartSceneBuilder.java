@@ -120,7 +120,7 @@ public class GanttChartSceneBuilder {
 
     taskLabelSceneApi = new TaskLabelSceneInput<>(
       topLabelOption, bottomLabelOption, leftLabelOption, rightLabelOption,
-      input.getLabelsFontSize(), input.getBaseline() != null,
+      input.getLabelsFontSize(), () -> input.getBaseline() != null,
       ITaskSceneTask::getProperty
     );
 

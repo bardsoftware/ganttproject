@@ -39,9 +39,12 @@ data class TaskLabelSceneInput<T>(
   val leftLabelOption: EnumerationOption,
   val rightLabelOption: EnumerationOption,
   val fontSize: Int,
-  val baseline: Boolean,
+  val hasBaseline: () -> Boolean,
   val propertyValue: PropertyValue<T>
-)
+) {
+  // Evaluated on every call because baselines can be switched on and off after the scene builder is created.
+  val baseline: Boolean get() = hasBaseline()
+}
 
 /**
  * Builds a list of fields that can be shown around the task bars.
