@@ -392,7 +392,6 @@ internal val ourEditorLocalizer = run {
         RootLocalizer.create(key)
       }
       it == "columnExists" -> RootLocalizer.create(it)
-      it == "addItem" -> RootLocalizer.create("addCustomColumn")
       else -> null
     }
   }
