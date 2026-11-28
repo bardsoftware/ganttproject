@@ -125,6 +125,7 @@ class ProjectFileImporter {
     var result = new ProjectFileImporterImpl(pf, myNativeProject).run();
     result.getSingleValueCustomPropertyNames().forEach(this::hideCustomColumn);
     myNativeTask2foreignStart.putAll(result.getOriginalStartDates());
+    myErrors.addAll(result.getErrors());
   }
 
   List<Pair<Level, String>> getErrors() {

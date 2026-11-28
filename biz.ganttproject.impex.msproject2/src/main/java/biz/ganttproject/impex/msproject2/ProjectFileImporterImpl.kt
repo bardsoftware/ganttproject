@@ -69,7 +69,9 @@ data class ImportResult(
   val singleValueCustomPropertyNames: Set<String>,
 
   // A map of the imported task into its original start date. Used to show a warning that some tasks changed their dates.
-  val originalStartDates: Map<GanttTask, Date>
+  val originalStartDates: Map<GanttTask, Date>,
+
+  val errors: List<Pair<Level, String>> = emptyList()
 )
 
 class ProjectFileImporterImpl(private val myProjectFile: ProjectFile, private val myNativeProject: IGanttProject) {
@@ -102,7 +104,8 @@ class ProjectFileImporterImpl(private val myProjectFile: ProjectFile, private va
     importResourceAssignments(pf, foreignId2nativeTask, foreignId2nativeResource)
     return ImportResult(
       singleValueCustomPropertyNames = singleValueCustomProperties.filter { it.value == null }.keys,
-      originalStartDates = myNativeTask2foreignStart
+      originalStartDates = myNativeTask2foreignStart,
+      errors = myErrors
     )
 
   }

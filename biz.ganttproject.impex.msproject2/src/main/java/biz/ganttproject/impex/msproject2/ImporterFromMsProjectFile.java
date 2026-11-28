@@ -72,17 +72,16 @@ public class ImporterFromMsProjectFile extends ImporterBase implements Importer 
       ProjectFileImporter importer = new ProjectFileImporter(bufferProject, getUiFacade().getTaskColumnList(), selectedFile);
       importer.run();
 
-      List<Pair<Level, String>> errors = importer.getErrors();
+      var errors = importer.getErrors();
       getTaskManager().getAlgorithmCollection().getRecalculateTaskScheduleAlgorithm().setEnabled(false);
       getTaskManager().getAlgorithmCollection().getRecalculateTaskCompletionPercentageAlgorithm().setEnabled(false);
       getTaskManager().getAlgorithmCollection().getScheduler().setEnabled(false);
 
-      Map<Task, Task> buffer2realTask = importBufferProject(getProject(), bufferProject,
+      var buffer2realTask = importBufferProject(getProject(), bufferProject,
           BufferProjectImportKt.asImportBufferProjectApi(getUiFacade()), myMergeResourcesOption, myImportCalendarOption, false);
-      Map<GanttTask, Date> originalDates = importer.getOriginalStartDates();
-
+      var originalDates = importer.getOriginalStartDates();
       findChangedDates(originalDates, buffer2realTask, errors);
-      reportErrors(errors, "Import.MSProject");
+      reportErrors(errors, "Import.MSProject", "impex.msproject.importErrorReport");
     } catch (Exception e) {
       logger.error("Exception when importing {}", new Object[] {selectedFile}, Collections.emptyMap(), e);
       throw new RuntimeException(e.getMessage(), e);

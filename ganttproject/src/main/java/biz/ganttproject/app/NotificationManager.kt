@@ -93,14 +93,7 @@ class NotificationManagerImpl : NotificationManager {
     if (notifications.isEmpty()) {
       return
     }
-    this.notifications.addAll(notifications.map {
-      val body = if (it.isHtml()) {
-        html2md(it.myBody)
-      } else {
-        it.myBody
-      }
-      NotificationItem(it.channel, it.myTitle, body, it.timestamp, it.myHyperlinkListener)
-    })
+    this.notifications.addAll(notifications.map { it.withMarkdownBody() })
     updateUi()
   }
 
@@ -261,7 +254,7 @@ class NotificationManagerImpl : NotificationManager {
 
   override fun showDialog(title: String, notifications: List<NotificationItem>){
     dialog(id = "errorLog") {dlg ->
-      setupNotificationDialog(dlg, title, notifications)
+      setupNotificationDialog(dlg, title, notifications.map { it.withMarkdownBody() })
       dlg.setupButton(ButtonType.NEXT) {btn ->
         btn.styleClass.add("btn-regular")
         btn.text = RootLocalizer.formatText("viewLog")
@@ -312,6 +305,13 @@ private fun NotificationItem.asMarkdownView() =
 
 
 private fun NotificationItem.isHtml() = myBody.isHtml()
+
+private fun NotificationItem.withMarkdownBody(): NotificationItem =
+  if (isHtml()) {
+    NotificationItem(channel, myTitle, html2md(myBody), timestamp, myHyperlinkListener)
+  } else {
+    this
+  }
 
 private fun Window.isNotificationPopup() =
   this is Popup && run {
