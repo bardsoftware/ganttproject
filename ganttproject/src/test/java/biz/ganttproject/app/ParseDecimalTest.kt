@@ -45,11 +45,19 @@ class ParseDecimalTest {
   }
 
   @Test
-  fun `grouping separators are accepted`() {
-    assertDecimal("1234.5", parseDecimal("1.234,5", Locale.GERMAN))
-    assertDecimal("1234.5", parseDecimal("1,234.5", Locale.ENGLISH))
-    // Regular space typed instead of the locale's non-breaking space.
+  fun `spaces are accepted as grouping separators`() {
     assertDecimal("1234.5", parseDecimal("1 234,5", Locale.forLanguageTag("ru")))
+    assertDecimal("1234.5", parseDecimal("1\u00A0234,5", Locale.FRENCH))
+    assertDecimal("1234.5", parseDecimal("1\u202F234,5", Locale.FRENCH))
+    assertDecimal("1234.5", parseDecimal("1 234.5", Locale.ENGLISH))
+  }
+
+  @Test
+  fun `non-space grouping separators are rejected`() {
+    // DecimalFormat would accept "2,5" as 25 in English, which is surely not what the user means.
+    assertThrows<ValidationException> { parseDecimal("2,5", Locale.UK) }
+    assertThrows<ValidationException> { parseDecimal("1,234.5", Locale.ENGLISH) }
+    assertThrows<ValidationException> { parseDecimal("1.234,5", Locale.GERMAN) }
   }
 
   @Test
@@ -72,7 +80,7 @@ class ParseDecimalTest {
   @Test
   fun `editing format keeps all fraction digits`() {
     assertEquals("1,23456", formatDecimalForEditing(BigDecimal("1.23456"), Locale.GERMAN))
-    assertEquals("1.234,5", formatDecimalForEditing(BigDecimal("1234.50"), Locale.GERMAN))
+    assertEquals("1234,5", formatDecimalForEditing(BigDecimal("1234.50"), Locale.GERMAN))
     assertEquals("3", formatDecimalForEditing(BigDecimal("3.000"), Locale.ENGLISH))
   }
 

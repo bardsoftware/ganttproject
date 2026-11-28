@@ -46,35 +46,36 @@ fun getCurrentLocale() = ourLocale
 fun getNumberFormat(): NumberFormat = NumberFormat.getInstance(ourLocale)
 
 /**
- * Formats a decimal number for editing: uses the separators of the given locale, like the cell display does,
+ * Formats a decimal number for editing: uses the decimal separator of the given locale, like the cell display does,
  * but keeps all significant fraction digits, so that committing an unchanged value doesn't round it.
+ * Grouping separators are not used, because parseDecimal doesn't accept them.
  */
 fun formatDecimalForEditing(value: BigDecimal, locale: Locale = ourLocale): String {
   val format = NumberFormat.getInstance(locale)
+  format.isGroupingUsed = false
   format.maximumFractionDigits = maxOf(value.stripTrailingZeros().scale(), format.maximumFractionDigits)
   return format.format(value)
 }
 
 /**
- * Parses a decimal number typed by the user, using the decimal and grouping separators of the given locale,
+ * Parses a decimal number typed by the user, using the decimal separator of the given locale,
  * e.g. "3,14" in German or Russian. Returns null if the text is blank.
+ *
+ * Grouping separators are not accepted, because DecimalFormat accepts them anywhere, and "2,5" would silently
+ * become 25 in English locales. The only exception is spaces (regular, non-breaking, narrow non-breaking),
+ * which are removed, so that "1 234,5" works.
  *
  * @throws ValidationException if the text is not a number in the given locale.
  */
 fun parseDecimal(text: String, locale: Locale = ourLocale): BigDecimal? {
-  val format = NumberFormat.getInstance(locale)
-  var normalized = text.trim()
+  val normalized = text.filterNot { it.isWhitespace() || Character.isSpaceChar(it) }
   if (normalized.isEmpty()) {
     return null
   }
+  val format = NumberFormat.getInstance(locale)
+  format.isGroupingUsed = false
   if (format is DecimalFormat) {
     format.isParseBigDecimal = true
-    // Locales such as French or Russian use a non-breaking space as a grouping separator, while
-    // users type a regular space.
-    val groupingSeparator = format.decimalFormatSymbols.groupingSeparator
-    if (Character.isSpaceChar(groupingSeparator)) {
-      normalized = normalized.replace(' ', groupingSeparator)
-    }
   }
   val position = ParsePosition(0)
   val result = format.parse(normalized, position)
