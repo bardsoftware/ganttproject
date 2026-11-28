@@ -1,5 +1,5 @@
-ganttproject (3.4.3398) unstable; urgency=low
-  * This is a beta version of GanttProject 3.4
+ganttproject (3.4.3400) unstable; urgency=low
+  * This is a release build of GanttProject 3.4
   * GanttProject 3.4 key updates:
     - Custom filters
     - Custom columns are supported in the calculated columns and filters
@@ -13,7 +13,7 @@ ganttproject (3.4.3398) unstable; urgency=low
     The list of closed issues is available at
     https://github.com/bardsoftware/ganttproject/milestone/20
 
- -- Dmitry Barashev <contact@ganttproject.biz>  Sat, 14 Feb 2026 12:00:00 +0000
+ -- Dmitry Barashev <contact@ganttproject.biz>  Sun, 29 Nov 2026 12:00:00 +0000
 
 ganttproject (3.3.3292) unstable; urgency=low
   * This is a beta version of GanttProject 3.3

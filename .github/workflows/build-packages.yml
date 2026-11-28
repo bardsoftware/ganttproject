@@ -5,10 +5,10 @@ on:
         branches: ['master', 'BRANCH*']
         paths: ['ganttproject-builder/BUILD-HISTORY-MAJOR']
 env:
-    BUILD_NUMBER: 3398
-    VERSION: 3.4.3398
-    WINDOWS_APP_FOLDER_NAME: GanttProject-3.4-ReleaseCandidate-II
-    MAC_APP_NAME: GanttProject 3.4 Release Candidate II
+    BUILD_NUMBER: 3400
+    VERSION: 3.4.3400
+    WINDOWS_APP_FOLDER_NAME: GanttProject-3.4
+    MAC_APP_NAME: GanttProject 3.4
     MACOS_CERTIFICATE: ${{ secrets.PROD_MACOS_CERTIFICATE }}
     MACOS_CERTIFICATE_PWD: ${{ secrets.PROD_MACOS_CERTIFICATE_PWD }}
     MACOS_CERTIFICATE_NAME: ${{ secrets.PROD_MACOS_CERTIFICATE_NAME }}

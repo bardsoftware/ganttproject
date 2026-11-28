@@ -53,7 +53,7 @@ fun showAsync(): CompletableFuture<Runnable> {
       it.styleClass.add("heart")
     }
 
-    val textSplash = Label("3.4 Release Candidate II").also {
+    val textSplash = Label("Release 3.4").also {
       it.styleClass.add("version")
     }
     val stackPane = StackPane().also {
