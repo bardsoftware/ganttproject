@@ -4,6 +4,10 @@ Unicode True
 !define APPFOLDERNAME "$%WINDOWS_APP_FOLDER_NAME%"
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
+!include "StrFunc.nsh"
+; Declare StrStr for the installer and the uninstaller.
+${StrStr}
+${UnStrStr}
 
 ; Constants for SHChangeNotify call which tells Explorer that the file associations have changed.
 !ifndef SHCNE_ASSOCCHANGED
@@ -16,15 +20,37 @@ Unicode True
 ; Registry key where we record the extensions' default values which we replace, so that the uninstaller could restore them.
 !define PREVIOUS_PROGIDS_KEY "SOFTWARE\GanttProject\PreviousProgIds"
 
+; Removes the association written by the older versions of this installer. They wrote the default value LEGACY_VALUE
+; ("GanttProject File" or "Microsoft Project File") and shell\open\command and DefaultIcon subkeys directly into the
+; extension key. We remove them only if the default value is still LEGACY_VALUE and the command runs GanttProject,
+; so that we don't touch anything written by other applications.
+!macro RemoveLegacyAssociation EXT LEGACY_VALUE
+  ReadRegStr $0 HKCR "${EXT}" ""
+  ${If} $0 == "${LEGACY_VALUE}"
+    ReadRegStr $1 HKCR "${EXT}\shell\open\command" ""
+    ; StrStr is case-insensitive. Old versions used both ganttproject.exe and GanttProject.exe.
+    !ifdef __UNINSTALL__
+      ${UnStrStr} $2 $1 "ganttproject.exe"
+    !else
+      ${StrStr} $2 $1 "ganttproject.exe"
+    !endif
+    ${If} $2 != ""
+      DeleteRegKey HKCR "${EXT}\shell"
+      DeleteRegKey HKCR "${EXT}\DefaultIcon"
+      DeleteRegValue HKCR "${EXT}" ""
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 ; Associates the extension EXT with the ProgID PROGID: makes PROGID the default value of the extension key
 ; and adds it to the extension's OpenWithProgids. The replaced default value is recorded, unless it was written
-; by GanttProject.
-!macro AssociateExtension EXT PROGID
+; by GanttProject. The association written by the older versions of this installer is removed first.
+!macro AssociateExtension EXT PROGID LEGACY_VALUE
+  !insertmacro RemoveLegacyAssociation "${EXT}" "${LEGACY_VALUE}"
   ReadRegStr $0 HKCR "${EXT}" ""
-  ; "GanttProject File" and "Microsoft Project File" are the values written by the older versions of this installer.
   ${If} $0 != "${PROGID}"
-  ${AndIf} $0 != "GanttProject File"
-  ${AndIf} $0 != "Microsoft Project File"
+  ${AndIf} $0 != "${LEGACY_VALUE}"
+  ${AndIf} $0 != ""
     WriteRegStr HKLM "${PREVIOUS_PROGIDS_KEY}" "${EXT}" $0
   ${EndIf}
   WriteRegStr HKCR "${EXT}" "" "${PROGID}"
@@ -33,8 +59,10 @@ Unicode True
 
 ; Reverts AssociateExtension. It removes only what GanttProject has written: PROGID from the extension's
 ; OpenWithProgids, and the default value if it still refers to PROGID. The default value is restored to what
-; it was before the installation. The extension key is deleted only if nothing else remains in it.
-!macro UnassociateExtension EXT PROGID
+; it was before the installation. The association written by the older versions of this installer is removed too.
+; The extension key is deleted only if nothing else remains in it.
+!macro UnassociateExtension EXT PROGID LEGACY_VALUE
+  !insertmacro RemoveLegacyAssociation "${EXT}" "${LEGACY_VALUE}"
   DeleteRegValue HKCR "${EXT}\OpenWithProgids" "${PROGID}"
   DeleteRegKey /ifnosubkeys /ifnovalues HKCR "${EXT}\OpenWithProgids"
   ReadRegStr $0 HKCR "${EXT}" ""
@@ -162,10 +190,7 @@ Section "GanttProject"
   WriteRegStr HKCR "GanttProject.Project\DefaultIcon" "" "$INSTDIR\ganttproject.ico,0"
   WriteRegStr HKCR "GanttProject.Project\shell" "" "open"
   WriteRegStr HKCR "GanttProject.Project\shell\open\command" "" '"$INSTDIR\GanttProject.exe" "%1"'
-  ; Remove the keys written by the older versions of this installer.
-  DeleteRegKey HKCR ".gan\shell"
-  DeleteRegKey HKCR ".gan\DefaultIcon"
-  !insertmacro AssociateExtension ".gan" "GanttProject.Project"
+  !insertmacro AssociateExtension ".gan" "GanttProject.Project" "GanttProject File"
   System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, p 0, p 0)'
 SectionEnd
 
@@ -188,8 +213,8 @@ Section /o "Open Microsoft Project files with GanttProject"
   WriteRegStr HKCR "GanttProject.MSProject\shell" "" "open"
   WriteRegStr HKCR "GanttProject.MSProject\shell\open\command" "" '"$INSTDIR\GanttProject.exe" "%1"'
 
-  !insertmacro AssociateExtension ".mpp" "GanttProject.MSProject"
-  !insertmacro AssociateExtension ".mpx" "GanttProject.MSProject"
+  !insertmacro AssociateExtension ".mpp" "GanttProject.MSProject" "Microsoft Project File"
+  !insertmacro AssociateExtension ".mpx" "GanttProject.MSProject" "Microsoft Project File"
   System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, p 0, p 0)'
 SectionEnd
 
@@ -201,10 +226,11 @@ Section "Uninstall"
 
   SetShellVarContext all
   ; Remove file associations. This needs the values recorded in HKLM\SOFTWARE\GanttProject, so it goes first.
-  ; If the optional MS Project section was not installed, UnassociateExtension changes nothing in .mpp and .mpx keys.
-  !insertmacro UnassociateExtension ".mpp" "GanttProject.MSProject"
-  !insertmacro UnassociateExtension ".mpx" "GanttProject.MSProject"
-  !insertmacro UnassociateExtension ".gan" "GanttProject.Project"
+  ; If GanttProject is not associated with .mpp and .mpx, neither now nor by an older version, UnassociateExtension
+  ; changes nothing in these keys.
+  !insertmacro UnassociateExtension ".mpp" "GanttProject.MSProject" "Microsoft Project File"
+  !insertmacro UnassociateExtension ".mpx" "GanttProject.MSProject" "Microsoft Project File"
+  !insertmacro UnassociateExtension ".gan" "GanttProject.Project" "GanttProject File"
   DeleteRegKey HKCR "GanttProject.MSProject"
   DeleteRegKey HKCR "GanttProject.Project"
   ; Older versions of this installer recorded the MS Project section choice here.
