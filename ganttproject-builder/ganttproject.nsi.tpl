@@ -13,6 +13,42 @@ Unicode True
   !define SHCNF_IDLIST 0x0000
 !endif
 
+; Registry key where we record the extensions' default values which we replace, so that the uninstaller could restore them.
+!define PREVIOUS_PROGIDS_KEY "SOFTWARE\GanttProject\PreviousProgIds"
+
+; Associates the extension EXT with the ProgID PROGID: makes PROGID the default value of the extension key
+; and adds it to the extension's OpenWithProgids. The replaced default value is recorded, unless it was written
+; by GanttProject.
+!macro AssociateExtension EXT PROGID
+  ReadRegStr $0 HKCR "${EXT}" ""
+  ; "GanttProject File" and "Microsoft Project File" are the values written by the older versions of this installer.
+  ${If} $0 != "${PROGID}"
+  ${AndIf} $0 != "GanttProject File"
+  ${AndIf} $0 != "Microsoft Project File"
+    WriteRegStr HKLM "${PREVIOUS_PROGIDS_KEY}" "${EXT}" $0
+  ${EndIf}
+  WriteRegStr HKCR "${EXT}" "" "${PROGID}"
+  WriteRegStr HKCR "${EXT}\OpenWithProgids" "${PROGID}" ""
+!macroend
+
+; Reverts AssociateExtension. It removes only what GanttProject has written: PROGID from the extension's
+; OpenWithProgids, and the default value if it still refers to PROGID. The default value is restored to what
+; it was before the installation. The extension key is deleted only if nothing else remains in it.
+!macro UnassociateExtension EXT PROGID
+  DeleteRegValue HKCR "${EXT}\OpenWithProgids" "${PROGID}"
+  DeleteRegKey /ifnosubkeys /ifnovalues HKCR "${EXT}\OpenWithProgids"
+  ReadRegStr $0 HKCR "${EXT}" ""
+  ${If} $0 == "${PROGID}"
+    ReadRegStr $1 HKLM "${PREVIOUS_PROGIDS_KEY}" "${EXT}"
+    ${If} $1 == ""
+      DeleteRegValue HKCR "${EXT}" ""
+    ${Else}
+      WriteRegStr HKCR "${EXT}" "" $1
+    ${EndIf}
+  ${EndIf}
+  DeleteRegKey /ifnosubkeys /ifnovalues HKCR "${EXT}"
+!macroend
+
 Name "GanttProject"
 XPStyle on
 Icon "ganttproject.ico"
@@ -129,8 +165,7 @@ Section "GanttProject"
   ; Remove the keys written by the older versions of this installer.
   DeleteRegKey HKCR ".gan\shell"
   DeleteRegKey HKCR ".gan\DefaultIcon"
-  WriteRegStr HKCR ".gan" "" "GanttProject.Project"
-  WriteRegStr HKCR ".gan\OpenWithProgids" "GanttProject.Project" ""
+  !insertmacro AssociateExtension ".gan" "GanttProject.Project"
   System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, p 0, p 0)'
 SectionEnd
 
@@ -153,14 +188,9 @@ Section /o "Open Microsoft Project files with GanttProject"
   WriteRegStr HKCR "GanttProject.MSProject\shell" "" "open"
   WriteRegStr HKCR "GanttProject.MSProject\shell\open\command" "" '"$INSTDIR\GanttProject.exe" "%1"'
 
-  WriteRegStr HKCR ".mpp" "" "GanttProject.MSProject"
-  WriteRegStr HKCR ".mpp\OpenWithProgids" "GanttProject.MSProject" ""
-  WriteRegStr HKCR ".mpx" "" "GanttProject.MSProject"
-  WriteRegStr HKCR ".mpx\OpenWithProgids" "GanttProject.MSProject" ""
+  !insertmacro AssociateExtension ".mpp" "GanttProject.MSProject"
+  !insertmacro AssociateExtension ".mpx" "GanttProject.MSProject"
   System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, p 0, p 0)'
-
-  WriteRegStr HKCR "SOFTWARE\GanttProject" "Open_MSProject_Files" 1
-
 SectionEnd
 
 ;--------------------------------
@@ -170,17 +200,19 @@ SectionEnd
 Section "Uninstall"
 
   SetShellVarContext all
-  ; Remove registry keys
-  ReadRegStr $1 HKCR "SOFTWARE\GanttProject" "Open_MSProject_Files"
-  ${If} $1 = 1
-    DeleteRegKey HKCR ".mpp"
-    DeleteRegKey HKCR ".mpx"
-  ${EndIf}
+  ; Remove file associations. This needs the values recorded in HKLM\SOFTWARE\GanttProject, so it goes first.
+  ; If the optional MS Project section was not installed, UnassociateExtension changes nothing in .mpp and .mpx keys.
+  !insertmacro UnassociateExtension ".mpp" "GanttProject.MSProject"
+  !insertmacro UnassociateExtension ".mpx" "GanttProject.MSProject"
+  !insertmacro UnassociateExtension ".gan" "GanttProject.Project"
   DeleteRegKey HKCR "GanttProject.MSProject"
+  DeleteRegKey HKCR "GanttProject.Project"
+  ; Older versions of this installer recorded the MS Project section choice here.
+  DeleteRegKey HKCR "SOFTWARE\GanttProject"
+
+  ; Remove the other registry keys
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GanttProject"
   DeleteRegKey HKLM SOFTWARE\GanttProject
-  DeleteRegKey HKCR ".gan"
-  DeleteRegKey HKCR "GanttProject.Project"
   System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, p 0, p 0)'
 
   ; Remove files and uninstaller
