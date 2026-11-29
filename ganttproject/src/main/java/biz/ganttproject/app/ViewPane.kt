@@ -125,7 +125,8 @@ private val localizer = i18n {
     transform { key ->
       val map = mapOf(
         "0.label" to "gantt",
-        "1.label" to "resourcesChart"
+        "1.label" to "resourcesChart",
+        "pertChart.label" to "pertChartLongName"
       )
       map[key] ?: key
     }
