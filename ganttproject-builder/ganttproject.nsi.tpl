@@ -5,6 +5,14 @@ Unicode True
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 
+; Constants for SHChangeNotify call which tells Explorer that the file associations have changed.
+!ifndef SHCNE_ASSOCCHANGED
+  !define SHCNE_ASSOCCHANGED 0x08000000
+!endif
+!ifndef SHCNF_IDLIST
+  !define SHCNF_IDLIST 0x0000
+!endif
+
 Name "GanttProject"
 XPStyle on
 Icon "ganttproject.ico"
@@ -111,12 +119,19 @@ Section "GanttProject"
   WriteUninstaller "uninstall.exe"
 
 
-  ; Associate .gan files with GP
-  WriteRegStr HKCR ".gan" "" "GanttProject File"
-  WriteRegStr HKCR ".gan\shell" "" "open"
-  WriteRegStr HKCR ".gan\DefaultIcon" "" "$INSTDIR\ganttproject.ico,0"
-  WriteRegStr HKCR ".gan\shell\open\command" "" '"$INSTDIR\GanttProject.exe" "%1"'
-  System::Call 'Shell32::SHChange Notify(i SHCNE_ASSOCCHANGED, i SHCNF_IDLIST, i 0, i 0)'
+  ; Associate .gan files with GP.
+  ; The extension key refers to a ProgID key, and Explorer takes the icon and the commands from the ProgID key.
+  ; DefaultIcon under the extension key itself is ignored when the extension refers to a ProgID.
+  WriteRegStr HKCR "GanttProject.Project" "" "GanttProject File"
+  WriteRegStr HKCR "GanttProject.Project\DefaultIcon" "" "$INSTDIR\ganttproject.ico,0"
+  WriteRegStr HKCR "GanttProject.Project\shell" "" "open"
+  WriteRegStr HKCR "GanttProject.Project\shell\open\command" "" '"$INSTDIR\GanttProject.exe" "%1"'
+  ; Remove the keys written by the older versions of this installer.
+  DeleteRegKey HKCR ".gan\shell"
+  DeleteRegKey HKCR ".gan\DefaultIcon"
+  WriteRegStr HKCR ".gan" "" "GanttProject.Project"
+  WriteRegStr HKCR ".gan\OpenWithProgids" "GanttProject.Project" ""
+  System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, p 0, p 0)'
 SectionEnd
 
 ; Optional section (can be disabled by the user)
@@ -133,17 +148,16 @@ Section "Start Menu Shortcuts"
 SectionEnd
 
 Section /o "Open Microsoft Project files with GanttProject"
-  WriteRegStr HKCR ".mpp" "" "Microsoft Project File"
-  WriteRegStr HKCR ".mpp\shell" "" "open"
-  WriteRegStr HKCR ".mpp\DefaultIcon" "" "$INSTDIR\ganttproject.ico,0"
-  WriteRegStr HKCR ".mpp\shell\open\command" "" '"$INSTDIR\GanttProject.exe" "%1"'
-  System::Call 'Shell32::SHChangeNotify(i SHCNE_ASSOCCHANGED, i SHCNF_IDLIST, i 0, i 0)'
+  WriteRegStr HKCR "GanttProject.MSProject" "" "Microsoft Project File"
+  WriteRegStr HKCR "GanttProject.MSProject\DefaultIcon" "" "$INSTDIR\ganttproject.ico,0"
+  WriteRegStr HKCR "GanttProject.MSProject\shell" "" "open"
+  WriteRegStr HKCR "GanttProject.MSProject\shell\open\command" "" '"$INSTDIR\GanttProject.exe" "%1"'
 
-  WriteRegStr HKCR ".mpx" "" "Microsoft Project File"
-  WriteRegStr HKCR ".mpx\shell" "" "open"
-  WriteRegStr HKCR ".mpx\DefaultIcon" "" "$INSTDIR\ganttproject.ico,0"
-  WriteRegStr HKCR ".mpx\shell\open\command" "" '"$INSTDIR\GanttProject.exe" "%1"'
-  System::Call 'Shell32::SHChangeNotify(i SHCNE_ASSOCCHANGED, i SHCNF_IDLIST, i 0, i 0)'
+  WriteRegStr HKCR ".mpp" "" "GanttProject.MSProject"
+  WriteRegStr HKCR ".mpp\OpenWithProgids" "GanttProject.MSProject" ""
+  WriteRegStr HKCR ".mpx" "" "GanttProject.MSProject"
+  WriteRegStr HKCR ".mpx\OpenWithProgids" "GanttProject.MSProject" ""
+  System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, p 0, p 0)'
 
   WriteRegStr HKCR "SOFTWARE\GanttProject" "Open_MSProject_Files" 1
 
@@ -162,12 +176,12 @@ Section "Uninstall"
     DeleteRegKey HKCR ".mpp"
     DeleteRegKey HKCR ".mpx"
   ${EndIf}
+  DeleteRegKey HKCR "GanttProject.MSProject"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GanttProject"
   DeleteRegKey HKLM SOFTWARE\GanttProject
   DeleteRegKey HKCR ".gan"
-  DeleteRegKey HKCR ".gan\shell"
-  DeleteRegKey HKCR ".gan\DefaultIcon"
-  DeleteRegKey HKCR ".gan\shell\open\command"
+  DeleteRegKey HKCR "GanttProject.Project"
+  System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, p 0, p 0)'
 
   ; Remove files and uninstaller
   RMDir /r "$INSTDIR"
