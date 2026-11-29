@@ -32,8 +32,13 @@ public class TestWindow {
 
   /** Must be called on the JavaFX Application Thread. */
   public static void show(String title) {
-    log = new TextArea();
-    log.setEditable(false);
+    var textArea = new TextArea();
+    textArea.setEditable(false);
+    synchronized (pending) {
+      textArea.appendText(pending.toString());
+      pending.setLength(0);
+      log = textArea;
+    }
 
     var plainItem = new MenuItem("Plain item");
     plainItem.setOnAction(e -> log("Menu: plain item clicked"));
@@ -96,15 +101,22 @@ public class TestWindow {
     }
   }
 
-  /** Thread-safe: may be called from any thread. */
+  /**
+   * Thread-safe: may be called from any thread, including before JavaFX is started. Messages logged before
+   * the window is created are kept and shown when it appears.
+   */
   public static void log(String message) {
     System.out.println("[" + Thread.currentThread().getName() + "] " + message);
-    Platform.runLater(() -> {
-      if (log != null) {
-        log.appendText(message + "\n");
+    synchronized (pending) {
+      if (log == null) {
+        pending.append(message).append("\n");
+        return;
       }
-    });
+    }
+    Platform.runLater(() -> log.appendText(message + "\n"));
   }
+
+  private static final StringBuilder pending = new StringBuilder();
 
   private static javafx.scene.image.Image createIcon() {
     var circle = new Circle(7, Color.GRAY);
