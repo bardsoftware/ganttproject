@@ -31,6 +31,7 @@ import javafx.scene.input.KeyCombination
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import javafx.scene.text.Text
+import net.sourceforge.ganttproject.DesktopIntegration
 import net.sourceforge.ganttproject.action.GPAction
 import net.sourceforge.ganttproject.gui.UIUtil
 import java.beans.PropertyChangeListener
@@ -41,7 +42,11 @@ import javax.swing.*
  * @author dbarashev@bardsoftware.com
  */
 class MenuBarBuilder {
-  val menuBar = MenuBar()
+  val menuBar = MenuBar().also {
+    // On macOS the main menu is expected in the screen menu bar at the top of the desktop. The JVM options
+    // like apple.laf.useScreenMenuBar affect only Swing menus, JavaFX menu bar needs to request it explicitly.
+    it.isUseSystemMenuBar = DesktopIntegration.isMacOs()
+  }
 
   fun addMenu(title: String, actions: List<GPAction?>) {
     Menu(title).also {menu ->
