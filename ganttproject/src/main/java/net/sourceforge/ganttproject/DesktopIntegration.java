@@ -15,11 +15,22 @@ import net.sourceforge.ganttproject.gui.projectopen.ErrorHandlingKt;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * @author dbarashev@bardsoftware.com
  */
 public class DesktopIntegration {
+  private static final AtomicBoolean ourOpenFileRequested = new AtomicBoolean(false);
+
+  /**
+   * @return true if the operating system asked us to open a file, e.g. because the user launched GanttProject
+   * by double-clicking a project file on macOS. In this case the file does not come as a command-line argument.
+   */
+  public static boolean isOpenFileRequested() {
+    return ourOpenFileRequested.get();
+  }
+
   public static boolean isMacOs() {
     return System.getProperty("os.name").toLowerCase().startsWith("mac os x");
   }
@@ -55,6 +66,14 @@ public class DesktopIntegration {
 
         @Override
         public void openFile(final File file) {
+          // On macOS, the "open document" event which comes when the user double-clicks a project file may be delivered
+          // as soon as this handler is installed, that is, before the main window is shown and the views are created.
+          // We defer opening until the window is open, the same way as we do for files passed as command-line arguments.
+          ourOpenFileRequested.set(true);
+          uiFacade.onWindowOpened(() -> doOpenFile(file));
+        }
+
+        private void doOpenFile(final File file) {
           var barrier = projectUiFacade.ensureProjectSaved(project);
           barrier.await(result -> {
             if (result) {

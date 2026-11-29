@@ -49,15 +49,34 @@ fun interface Barrier<T> {
   fun await(code: BarrierExit<T>)
 }
 
+/**
+ * A barrier that opens when resolve() is called. Exits registered before that run when the barrier is resolved,
+ * exits registered after that run immediately with the resolved value.
+ *
+ * It is safe to call await() and resolve() from different threads: every registered exit runs, whatever the order
+ * of the calls. Exit code runs outside the internal lock, in the thread that called resolve() or await().
+ */
 class SimpleBarrier<T> : Barrier<T> {
+  private val lock = Any()
   private var value: T? = null
   private val subscribers = mutableListOf<BarrierExit<T>>()
+
   override fun await(code: BarrierExit<T>) {
-    value?.let { code(it) } ?: subscribers.add(code)
+    val resolvedValue = synchronized(lock) {
+      value ?: run {
+        subscribers.add(code)
+        null
+      }
+    }
+    resolvedValue?.let { code(it) }
   }
+
   fun resolve(value: T) {
-    subscribers.forEach { it(value) }
-    this.value = value
+    val exits = synchronized(lock) {
+      this.value = value
+      subscribers.toList()
+    }
+    exits.forEach { it(value) }
   }
 }
 
