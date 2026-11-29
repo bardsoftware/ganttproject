@@ -465,11 +465,18 @@ internal class CommandLineProjectOpenStrategy(
   // Opening a document may start some lengthy and unexpected activities, e.g. signing in to GanttProject Cloud in the
   // web browser, so we ask the user to confirm that they really want to open the last document.
   private fun maybeOpenLastDocument(done: CompletableFuture<Unit>) {
-    if (!reopenLastFileOption.isChecked) {
+    // On macOS a file which the user double-clicked comes as an "open documents" event rather than as a command-line
+    // argument. In this case we don't want to open the most recent document.
+    if (!reopenLastFileOption.isChecked || DesktopIntegration.isOpenFileRequested()) {
       done.complete(Unit)
       return
     }
     val recentDocsConsumer = Consumer<List<RecentDocAsFolderItem>> { docList ->
+      if (DesktopIntegration.isOpenFileRequested()) {
+        // The open file request may come while we are loading the recent documents.
+        done.complete(Unit)
+        return@Consumer
+      }
       val lastDocument = try {
         docList.firstOrNull()?.asDocument()
       } catch (e: Exception) {
