@@ -18,18 +18,26 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 */
 package biz.ganttproject.app
 
+import biz.ganttproject.FXUtil
 import biz.ganttproject.lib.fx.vbox
+import de.jensd.fx.glyphs.GlyphIcon
 import de.jensd.fx.glyphs.fontawesome.FontAwesomeIcon
 import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView
 import de.jensd.fx.glyphs.materialicons.MaterialIcon
 import de.jensd.fx.glyphs.materialicons.MaterialIconView
 import javafx.event.EventHandler
 import javafx.geometry.Pos
+import javafx.scene.Group
 import javafx.scene.Node
+import javafx.scene.Scene
+import javafx.scene.SnapshotParameters
 import javafx.scene.control.*
+import javafx.scene.image.Image
+import javafx.scene.image.ImageView
 import javafx.scene.input.KeyCombination
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
+import javafx.scene.paint.Color
 import javafx.scene.text.Text
 import net.sourceforge.ganttproject.DesktopIntegration
 import net.sourceforge.ganttproject.action.GPAction
@@ -42,10 +50,12 @@ import javax.swing.*
  * @author dbarashev@bardsoftware.com
  */
 class MenuBarBuilder {
+  // On macOS the main menu is expected in the screen menu bar at the top of the desktop. The JVM options
+  // like apple.laf.useScreenMenuBar affect only Swing menus, JavaFX menu bar needs to request it explicitly.
+  private val useSystemMenuBar = DesktopIntegration.isMacOs()
+
   val menuBar = MenuBar().also {
-    // On macOS the main menu is expected in the screen menu bar at the top of the desktop. The JVM options
-    // like apple.laf.useScreenMenuBar affect only Swing menus, JavaFX menu bar needs to request it explicitly.
-    it.isUseSystemMenuBar = DesktopIntegration.isMacOs()
+    it.isUseSystemMenuBar = useSystemMenuBar
   }
 
   fun addMenu(title: String, actions: List<GPAction?>) {
@@ -53,7 +63,9 @@ class MenuBarBuilder {
       menuBar.menus.add(menu)
 
       actions.forEach {
-        val menuItem = it?.asMenuItem() ?: SeparatorMenuItem()
+        // JavaFX silently ignores useSystemMenuBar if any menu contains a CustomMenuItem, so in the system menu bar
+        // we use the native-friendly items.
+        val menuItem = (if (useSystemMenuBar) it?.asSystemMenuItem() else it?.asMenuItem()) ?: SeparatorMenuItem()
         menu.items.add(menuItem)
       }
     }
@@ -331,3 +343,71 @@ fun convertMenu(menuBar: JMenuBar): MenuBar {
   }
   return builder.build()
 }
+/**
+ * Creates a menu item which can be rendered in the macOS screen menu bar. Such items must be plain MenuItem or
+ * CheckMenuItem instances (no CustomMenuItem), and the only graphic supported there is ImageView, so we render
+ * the glyph icon into a bitmap.
+ */
+fun GPAction.asSystemMenuItem(): MenuItem {
+  if (this == GPAction.SEPARATOR) {
+    return SeparatorMenuItem()
+  }
+  val action = this
+  val menuItem = when (val isSelected = getValue(Action.SELECTED_KEY)) {
+    null -> MenuItem(name).also {
+      it.onAction = EventHandler { _ ->
+        SwingUtilities.invokeLater {
+          action.actionPerformed(null)
+        }
+      }
+    }
+    else -> CheckMenuItem(name).also {
+      it.isSelected = isSelected as Boolean
+      it.onAction = EventHandler { _ ->
+        action.putValue(Action.SELECTED_KEY, it.isSelected)
+      }
+    }
+  }
+  getGlyphIcon()?.let { icon ->
+    menuItem.graphic = ImageView(icon.toMenuIconImage())
+  }
+  getAccelerator()?.let {
+    menuItem.accelerator = KeyCombination.keyCombination(it.toString().replace("pressed", " ").trim()
+      .split("""\s+""".toRegex()).joinToString(separator = "+"))
+  }
+  menuItem.isDisable = !isEnabled
+
+  gpActionListener[action]?.let { action.removePropertyChangeListener(it) }
+  PropertyChangeListener { evt ->
+    FXUtil.runLater {
+      when (evt.propertyName) {
+        Action.NAME -> menuItem.text = action.name
+        "enabled" -> menuItem.isDisable = !action.isEnabled
+        Action.SELECTED_KEY -> (menuItem as? CheckMenuItem)?.isSelected =
+          (action.getValue(Action.SELECTED_KEY) as? Boolean) ?: false
+      }
+    }
+  }.also {
+    action.addPropertyChangeListener(it)
+    gpActionListener[action] = it
+  }
+  return menuItem
+}
+
+/**
+ * Renders a glyph icon into a bitmap. The image is passed to the native menu as is, and macOS does not re-color it
+ * when the appearance changes, so we use a neutral gray which is legible on both light and dark menu backgrounds.
+ */
+private fun Text.toMenuIconImage(): Image {
+  if (this is GlyphIcon<*>) {
+    glyphSize = MENU_ICON_SIZE
+  }
+  // A temporary scene ensures that the icon font set via CSS is applied before taking the snapshot.
+  Scene(Group(this))
+  applyCss()
+  fill = MENU_ICON_COLOR
+  return snapshot(SnapshotParameters().also { it.fill = Color.TRANSPARENT }, null)
+}
+
+private const val MENU_ICON_SIZE = 14
+private val MENU_ICON_COLOR = Color.gray(0.5)
