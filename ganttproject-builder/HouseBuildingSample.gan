@@ -4,8 +4,8 @@
         <field id="tpd3" name="Name" width="209" order="0"/>
         <field id="tpd4" name="Begin date" width="104" order="1"/>
         <field id="tpd5" name="End date" width="101" order="2"/>
-        <field id="tpd12" name="Cost" width="45" order="3"/>
-        <field id="tpc0" name="Is done" width="107" order="4"/>
+        <field id="tpd12" name="Cost" width="65" order="3"/>
+        <field id="tpc0" name="Is done" width="87" order="4"/>
         <timeline><![CDATA[49]]></timeline>
         <option id="taskLabelUp" value="tpd3"/>
         <option id="taskLabelDown" value="tpd13"/>
@@ -28,8 +28,8 @@
         </filters>
     </view>
     <view id="resource-table">
-        <field id="0" name="Name" width="151" order="0"/>
-        <field id="1" name="Default role" width="149" order="1"/>
+        <field id="0" name="Name" width="142" order="0"/>
+        <field id="1" name="Default role" width="140" order="1"/>
     </view>
     <!-- -->
     <calendars>
@@ -65,18 +65,18 @@
                 <simple-select select="CASE WHEN completion IN (0, 100) THEN &amp;apos;&amp;apos; ELSE CONCAT(&amp;apos;[&amp;apos;, CAST(completion AS VARCHAR), &amp;apos;%]&amp;apos;) END"/>
             </taskproperty>
         </taskproperties>
-        <task id="0" uid="11366eb6d1e34238866b347d1f40062d" name="Architectural design" color="#99ccff" meeting="false" start="2026-11-30" duration="25" complete="85" expand="true" cost-manual-value="0" cost-calculated="false">
+        <task id="0" uid="11366eb6d1e34238866b347d1f40062d" name="Architectural design" color="#99ccff" meeting="false" start="2026-11-30" duration="25" complete="85" expand="true">
             <customproperty taskproperty-id="tpc0" value="false"/>
             <customproperty taskproperty-id="tpc1" value="2026-11-30...2027-01-02  (25days)"/>
             <customproperty taskproperty-id="tpc2" value="[85%]"/>
-            <task id="9" uid="5fd8ed5da21241e99a89179e6edb4fe1" name="Create draft of architecture" color="#99ccff" meeting="false" start="2026-11-30" duration="10" complete="100" expand="true" cost-manual-value="0" cost-calculated="false">
+            <task id="9" uid="5fd8ed5da21241e99a89179e6edb4fe1" name="Create draft of architecture" color="#99ccff" meeting="false" start="2026-11-30" duration="10" complete="100" expand="true">
                 <depend id="10" type="2" difference="0" hardness="Strong"/>
                 <depend id="12" type="2" difference="0" hardness="Strong"/>
                 <customproperty taskproperty-id="tpc0" value="true"/>
                 <customproperty taskproperty-id="tpc1" value="2026-11-30...2026-12-12  (10days)"/>
                 <customproperty taskproperty-id="tpc2" value=""/>
             </task>
-            <task id="10" uid="73abfcd7ce684c55a742d8fca3514c92" name="Prepare construction documents" color="#ff0066" meeting="false" start="2026-12-14" duration="15" complete="75" thirdDate="2022-02-24" thirdDate-constraint="0" expand="true" cost-manual-value="0" cost-calculated="false">
+            <task id="10" uid="73abfcd7ce684c55a742d8fca3514c92" name="Prepare construction documents" color="#ff0066" meeting="false" start="2026-12-14" duration="15" complete="75" thirdDate="2022-02-24" thirdDate-constraint="0" expand="true">
                 <depend id="17" type="2" difference="0" hardness="Strong"/>
                 <customproperty taskproperty-id="tpc0" value="false"/>
                 <customproperty taskproperty-id="tpc1" value="2026-12-14...2027-01-02  (15days)"/>
@@ -89,24 +89,24 @@
                 <customproperty taskproperty-id="tpc2" value=""/>
             </task>
         </task>
-        <task id="11" uid="31e801fd4a7c4a15865a6cbb69ddc48f" name="Interior design" color="#99ccff" meeting="false" start="2026-12-14" duration="10" complete="33" expand="true" cost-manual-value="0" cost-calculated="false">
+        <task id="11" uid="31e801fd4a7c4a15865a6cbb69ddc48f" name="Interior design" color="#99ccff" meeting="false" start="2026-12-14" duration="10" complete="33" expand="true">
             <depend id="6" type="2" difference="0" hardness="Strong"/>
             <customproperty taskproperty-id="tpc0" value="false"/>
             <customproperty taskproperty-id="tpc1" value="2026-12-14...2026-12-26  (10days)"/>
             <customproperty taskproperty-id="tpc2" value="[33%]"/>
-            <task id="12" uid="cea0fd324a3f45eabb60758bde36e3d7" name="Pre-design" color="#99ccff" meeting="false" start="2026-12-14" duration="5" complete="100" expand="true" cost-manual-value="0" cost-calculated="false">
+            <task id="12" uid="cea0fd324a3f45eabb60758bde36e3d7" name="Pre-design" color="#99ccff" meeting="false" start="2026-12-14" duration="5" complete="100" expand="true">
                 <depend id="13" type="2" difference="0" hardness="Strong"/>
                 <depend id="14" type="2" difference="0" hardness="Strong"/>
                 <customproperty taskproperty-id="tpc0" value="true"/>
                 <customproperty taskproperty-id="tpc1" value="2026-12-14...2026-12-19  (5days)"/>
                 <customproperty taskproperty-id="tpc2" value=""/>
             </task>
-            <task id="13" uid="2cfba44e55b54f0988e5be3b81bd4640" name="Furniture selection" color="#99ccff" meeting="false" start="2026-12-21" duration="5" complete="0" expand="true" cost-manual-value="0" cost-calculated="false">
+            <task id="13" uid="2cfba44e55b54f0988e5be3b81bd4640" name="Furniture selection" color="#99ccff" meeting="false" start="2026-12-21" duration="5" complete="0" expand="true">
                 <customproperty taskproperty-id="tpc0" value="false"/>
                 <customproperty taskproperty-id="tpc1" value="2026-12-21...2026-12-26  (5days)"/>
                 <customproperty taskproperty-id="tpc2" value=""/>
             </task>
-            <task id="14" uid="9b2204155e774ec5bef1c75a37a0d85e" name="Equipment planning" color="#99ccff" meeting="false" start="2026-12-21" duration="5" complete="0" expand="true" cost-manual-value="0" cost-calculated="false">
+            <task id="14" uid="9b2204155e774ec5bef1c75a37a0d85e" name="Equipment planning" color="#99ccff" meeting="false" start="2026-12-21" duration="5" complete="0" expand="true">
                 <notes><![CDATA[
                     Embedded devices, kitchen, washing machine, dryer etc
                 ]]></notes>
@@ -120,25 +120,25 @@
             <customproperty taskproperty-id="tpc0" value="false"/>
             <customproperty taskproperty-id="tpc1" value="2027-01-04...2027-04-17  (75days)"/>
             <customproperty taskproperty-id="tpc2" value=""/>
-            <task id="1" uid="eb8213177e044b4889e7f7936605369b" name="Foundation building" color="#99ccff" meeting="false" start="2027-01-04" duration="15" complete="0" expand="true" cost-manual-value="0" cost-calculated="false">
+            <task id="1" uid="eb8213177e044b4889e7f7936605369b" name="Foundation building" color="#99ccff" meeting="false" start="2027-01-04" duration="15" complete="0" expand="true">
                 <depend id="2" type="2" difference="0" hardness="Strong"/>
                 <customproperty taskproperty-id="tpc0" value="false"/>
                 <customproperty taskproperty-id="tpc1" value="2027-01-04...2027-01-23  (15days)"/>
                 <customproperty taskproperty-id="tpc2" value=""/>
             </task>
-            <task id="2" uid="5c1d833760da4b62b7e38aeed0a8bc31" name="Ground Floor building" color="#99ccff" meeting="false" start="2027-01-25" duration="20" complete="0" expand="true" cost-manual-value="0" cost-calculated="false">
+            <task id="2" uid="5c1d833760da4b62b7e38aeed0a8bc31" name="Ground Floor building" color="#99ccff" meeting="false" start="2027-01-25" duration="20" complete="0" expand="true">
                 <depend id="4" type="2" difference="0" hardness="Strong"/>
                 <customproperty taskproperty-id="tpc0" value="false"/>
                 <customproperty taskproperty-id="tpc1" value="2027-01-25...2027-02-20  (20days)"/>
                 <customproperty taskproperty-id="tpc2" value=""/>
             </task>
-            <task id="4" uid="3cdccc3209c44904b949d953b5f4f612" name="First Floor building" color="#99ccff" meeting="false" start="2027-02-22" duration="20" complete="0" expand="true" cost-manual-value="0" cost-calculated="false">
+            <task id="4" uid="3cdccc3209c44904b949d953b5f4f612" name="First Floor building" color="#99ccff" meeting="false" start="2027-02-22" duration="20" complete="0" expand="true">
                 <depend id="5" type="2" difference="0" hardness="Strong"/>
                 <customproperty taskproperty-id="tpc0" value="false"/>
                 <customproperty taskproperty-id="tpc1" value="2027-02-22...2027-03-20  (20days)"/>
                 <customproperty taskproperty-id="tpc2" value=""/>
             </task>
-            <task id="5" uid="74e003b6937246a3846270c81cb69d5d" name="Roof" color="#99ccff" meeting="false" start="2027-03-22" duration="10" complete="0" expand="true" cost-manual-value="0" cost-calculated="false">
+            <task id="5" uid="74e003b6937246a3846270c81cb69d5d" name="Roof" color="#99ccff" meeting="false" start="2027-03-22" duration="10" complete="0" expand="true">
                 <depend id="18" type="2" difference="0" hardness="Strong"/>
                 <customproperty taskproperty-id="tpc0" value="false"/>
                 <customproperty taskproperty-id="tpc1" value="2027-03-22...2027-04-03  (10days)"/>
