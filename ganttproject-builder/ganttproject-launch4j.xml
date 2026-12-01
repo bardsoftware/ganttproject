@@ -30,11 +30,11 @@
     <maxHeapSize>2048</maxHeapSize>
   </jre>
   <versionInfo>
-    <fileVersion>3.3.3330.0</fileVersion>
+    <fileVersion>3.3.3331.0</fileVersion>
     <txtFileVersion>GanttProject 3.3</txtFileVersion>
     <fileDescription>GanttProject Launcher</fileDescription>
     <copyright>Copyright (C) 2026 BarD Software s.r.o.</copyright>
-    <productVersion>3.3.3330.0</productVersion>
+    <productVersion>3.3.3331.0</productVersion>
     <txtProductVersion>GanttProject 3.3</txtProductVersion>
     <productName>GanttProject</productName>
     <companyName>BarD Software s.r.o.</companyName>
