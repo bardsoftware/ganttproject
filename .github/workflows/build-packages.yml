@@ -5,8 +5,8 @@ on:
         branches: ['master', 'BRANCH*']
         paths: ['ganttproject-builder/BUILD-HISTORY-MAJOR']
 env:
-    BUILD_NUMBER: 3400
-    VERSION: 3.4.3400
+    BUILD_NUMBER: 3401
+    VERSION: 3.4.3401
     WINDOWS_APP_FOLDER_NAME: GanttProject-3.4
     MAC_APP_NAME: GanttProject 3.4
     MACOS_CERTIFICATE: ${{ secrets.PROD_MACOS_CERTIFICATE }}

@@ -88,7 +88,7 @@ class UpdateDialogModel(
   internal val updates: List<UpdateMetadata>,
   private val visibleUpdates: List<UpdateMetadata>,
   internal val fetchError: Throwable? = null,
-  internal val installedVersion: String = Eclipsito.getUpdater().installedUpdateVersions.maxOrNull() ?: "3.4.3400",
+  internal val installedVersion: String = Eclipsito.getUpdater().installedUpdateVersions.maxOrNull() ?: "3.4.3401",
   private val restarter: AppRestarter
   ) {
 

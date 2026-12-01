@@ -65,8 +65,9 @@ allprojects {
 
 subprojects {
     group 'biz.ganttproject'
-    //version = "${readVersion()}"
-    version = new Date().format("yy.MM.dd") + "-SNAPSHOT"
+    version = "${readVersion()}"
+    //version = new Date().format("yy.MM.dd") + "-SNAPSHOT"
+    //version = "3.4.3400"
 }
 
 
@@ -77,14 +78,14 @@ def addPublishing(project) {
                 name "ganttproject-maven-repository-internal"
                 url "gcs://ganttproject-maven-repository/internal"
             }
-            maven {
-                name = "GitHubPackages"
-                url = uri("https://maven.pkg.github.com/bardsoftware/ganttproject")
-                credentials {
-                    username = project.findProperty("gpr.user") ?: System.getenv("USERNAME")
-                    password = project.findProperty("gpr.key") ?: System.getenv("TOKEN")
-                }
-            }
+//            maven {
+//                name = "GitHubPackages"
+//                url = uri("https://maven.pkg.github.com/bardsoftware/ganttproject")
+//                credentials {
+//                    username = project.findProperty("gpr.user") ?: System.getenv("USERNAME")
+//                    password = project.findProperty("gpr.key") ?: System.getenv("TOKEN")
+//                }
+//            }
         }
     }
 }
