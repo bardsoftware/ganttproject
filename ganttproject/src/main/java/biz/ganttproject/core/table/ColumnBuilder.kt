@@ -18,6 +18,7 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 */
 package biz.ganttproject.core.table
 
+import biz.ganttproject.core.model.task.TaskDefaultColumn
 import biz.ganttproject.core.time.GanttCalendar
 import biz.ganttproject.customproperty.CustomPropertyClass
 import biz.ganttproject.customproperty.CustomPropertyManager
@@ -95,9 +96,6 @@ open class ColumnBuilder<NodeType, DefaultColumnType: BuiltinColumn>(
     LOGGER.debug("anyDifference: no difference in the column list")
     return false
   }
-
-  /** The value which a blank cell of a decimal column commits. */
-  protected open fun getBlankDecimalValue(modelColumn: DefaultColumnType): BigDecimal? = BigDecimal.ZERO
 
   protected open fun postCreateDefaultColumn(
       tableColumn: TreeTableColumn<NodeType, Any>, modelColumn: DefaultColumnType, viewData: ColumnList.Column) {
@@ -183,7 +181,8 @@ open class ColumnBuilder<NodeType, DefaultColumnType: BuiltinColumn>(
                       tableModel.setValue(value, node, modelColumn)
                   }
               },
-              blankValue = getBlankDecimalValue(modelColumn)
+              // A blank effort cell clears the effort rather than setting it to zero.
+              blankValue = if (modelColumn == TaskDefaultColumn.EFFORT) null else BigDecimal.ZERO
           )
       }
 
