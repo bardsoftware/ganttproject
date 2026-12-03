@@ -105,7 +105,7 @@ class TestEffortFields {
   }
 
   @Test
-  fun `the effort cell rejects negative effort`() {
+  fun `the effort cell accepts positive effort only`() {
     val model = TaskTableModel(taskManager.customPropertyManager)
     val task = taskManager.newTaskBuilder().withName("t").build()
     model.setValue(BigDecimal("4"), task, TaskDefaultColumn.EFFORT)
@@ -113,8 +113,10 @@ class TestEffortFields {
       model.setValue(BigDecimal("-0.5"), task, TaskDefaultColumn.EFFORT)
     }
     assertEquals(BigDecimal("4"), task.effort)
-    model.setValue(BigDecimal.ZERO, task, TaskDefaultColumn.EFFORT)
-    assertEquals(BigDecimal.ZERO, task.effort)
+    assertThrows(ValidationException::class.java) {
+      model.setValue(BigDecimal.ZERO, task, TaskDefaultColumn.EFFORT)
+    }
+    assertEquals(BigDecimal("4"), task.effort, "zero effort is rejected, a blank cell clears the effort")
   }
 
   @Test

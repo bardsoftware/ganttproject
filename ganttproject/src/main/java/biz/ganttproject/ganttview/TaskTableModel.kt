@@ -165,9 +165,10 @@ class TaskTableModel(private val customColumnsManager: CustomPropertyManager): T
         }
       }
       TaskDefaultColumn.EFFORT -> {
+        // A blank cell (null) means "no effort", so zero is rejected along with negative values.
         val effort = decimalValue(value)
-        if (effort != null && effort.signum() < 0) {
-          throw ValidationException("Effort can't be negative")
+        if (effort != null && effort.signum() <= 0) {
+          throw ValidationException("Effort must be positive")
         }
         node.createMutator().also {
           it.setEffort(effort)
