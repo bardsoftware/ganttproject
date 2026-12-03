@@ -423,6 +423,17 @@ fun <S> createDecimalColumn(name: String, getValue: (S) -> BigDecimal?, setValue
     onEditCommit = EventHandler { event -> setValue(event.rowValue.value, event.newValue ?: blankValue) }
   }
 
+/**
+ * Converts a value committed by a table cell to a decimal. Decimal cells commit a BigDecimal already,
+ * a text is parsed with [parseDecimal]. Returns null for null or a blank text.
+ */
+fun decimalValue(value: Any?): BigDecimal? = when (value) {
+  null -> null
+  is BigDecimal -> value
+  is Number -> BigDecimal(value.toString())
+  else -> parseDecimal(value.toString())
+}
+
 fun <S, T> createIconColumn(name: String, getValue: (S) ->T?, iconFactory: (T) -> GlyphIcon<*>?, i18n: Localizer) =
   TreeTableColumn<S, T>(name).apply {
     setCellValueFactory {

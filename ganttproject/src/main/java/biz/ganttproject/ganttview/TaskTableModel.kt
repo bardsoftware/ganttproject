@@ -23,7 +23,7 @@ import biz.ganttproject.FXUtil
 import biz.ganttproject.core.model.task.TaskDefaultColumn
 import biz.ganttproject.core.option.ValidationException
 import biz.ganttproject.core.table.TableModel
-import biz.ganttproject.core.table.decimalValue
+import biz.ganttproject.lib.fx.decimalValue
 import biz.ganttproject.core.time.CalendarFactory
 import biz.ganttproject.core.time.GanttCalendar
 import biz.ganttproject.core.time.impl.GPTimeUnitStack
