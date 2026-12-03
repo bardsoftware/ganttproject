@@ -35,8 +35,10 @@ import net.sourceforge.ganttproject.task.CostStub
 import net.sourceforge.ganttproject.task.Task
 import net.sourceforge.ganttproject.task.TaskImpl
 import net.sourceforge.ganttproject.task.TaskProperties
+import net.sourceforge.ganttproject.task.createEffort
 import net.sourceforge.ganttproject.task.dependency.TaskDependency
 import net.sourceforge.ganttproject.task.dependency.TaskDependencyException
+import net.sourceforge.ganttproject.task.toDays
 import java.math.BigDecimal
 import java.util.function.Predicate
 import java.util.function.Supplier
@@ -65,7 +67,7 @@ class TaskTableModel(private val customColumnsManager: CustomPropertyManager): T
       TaskDefaultColumn.RESOURCES      -> t.assignments.joinToString(",") { it?.resource?.name ?: "" }
       TaskDefaultColumn.EARLIEST_BEGIN -> if (t.thirdDateConstraint != 0) t.third else null
       TaskDefaultColumn.IS_CRITICAL    -> t.isCritical
-      TaskDefaultColumn.EFFORT         -> t.effort
+      TaskDefaultColumn.EFFORT         -> t.effort?.toDays()
       TaskDefaultColumn.EFFORT_DRIVEN  -> t.isEffortDriven
       else -> {
         null
@@ -171,7 +173,7 @@ class TaskTableModel(private val customColumnsManager: CustomPropertyManager): T
           throw ValidationException("Effort must be positive")
         }
         node.createMutator().also {
-          it.setEffort(effort)
+          it.setEffort(effort?.let(::createEffort))
           it.commit()
         }
       }

@@ -117,7 +117,7 @@ public class TaskImpl implements Task {
 
   private final CostImpl myCost = new CostImpl();
 
-  private BigDecimal myEffort;
+  private TimeDuration myEffort;
 
   private boolean isEffortDriven;
 
@@ -791,12 +791,12 @@ public class TaskImpl implements Task {
   }
 
   @Override
-  public BigDecimal getEffort() {
+  public TimeDuration getEffort() {
     return myEffort;
   }
 
   @Override
-  public void setEffort(BigDecimal effort) {
+  public void setEffort(TimeDuration effort) {
     myEffort = effort;
   }
 

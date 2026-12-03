@@ -93,7 +93,7 @@ class TaskSaver(private val taskCollapseView: TreeCollapseView<Task>): SaverBase
       addAttribute("cost-manual-value", task.cost.manualValue.toPlainString(), attrs)
       addAttribute("cost-calculated", task.cost.isCalculated, attrs)
     }
-    task.effort?.let { addAttribute(XML_TASK_EFFORT, it.toPlainString(), attrs) }
+    task.effort?.let { addAttribute(XML_TASK_EFFORT, it.toDays().toPlainString(), attrs) }
     if (task.isEffortDriven) {
       addAttribute(XML_TASK_IS_EFFORT_DRIVEN, true, attrs)
     }

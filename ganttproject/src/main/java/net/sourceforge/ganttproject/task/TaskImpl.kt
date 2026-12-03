@@ -150,7 +150,7 @@ internal class MutatorReentered(taskImpl: TaskImpl, private val delegate: Mutato
 }
 
 // FieldChange treats null as "no change", so a nullable effort is wrapped to make clearing it a change.
-private data class EffortValue(val effort: BigDecimal?)
+private data class EffortValue(val effort: TimeDuration?)
 
 data class EarliestStartValue(val startDate: GanttCalendar?, val isEnabled: Boolean)
 
@@ -365,7 +365,7 @@ internal open class MutatorImpl(
 
   override fun setCost(cost: Task.Cost) { costChange.setValue(cost) }
 
-  override fun setEffort(effort: BigDecimal?) { effortChange.setValue(EffortValue(effort)) }
+  override fun setEffort(effort: TimeDuration?) { effortChange.setValue(EffortValue(effort)) }
 
   override fun setEffortDriven(effortDriven: Boolean) { effortDrivenChange.setValue(effortDriven) }
 

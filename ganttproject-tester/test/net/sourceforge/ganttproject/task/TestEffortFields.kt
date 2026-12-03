@@ -18,6 +18,7 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 */
 package net.sourceforge.ganttproject.task
 
+import biz.ganttproject.core.time.impl.GPTimeUnitStack
 import biz.ganttproject.core.io.XmlTasks
 import biz.ganttproject.core.model.task.TaskDefaultColumn
 import biz.ganttproject.core.option.ValidationException
@@ -49,11 +50,11 @@ class TestEffortFields {
   fun `effort and the flag are set through the mutator`() {
     val task = taskManager.newTaskBuilder().withName("t").build()
     task.createMutator().also {
-      it.setEffort(BigDecimal("1.5"))
+      it.setEffort(createEffort(BigDecimal("1.5")))
       it.setEffortDriven(true)
       it.commit()
     }
-    assertEquals(BigDecimal("1.5"), task.effort)
+    assertEquals(BigDecimal("1.5"), task.effort?.toDays())
     assertTrue(task.isEffortDriven)
 
     task.createMutator().also {
@@ -64,14 +65,13 @@ class TestEffortFields {
   }
 
   @Test
-  fun `effort in working days is the stored number of days`() {
-    val task = taskManager.newTaskBuilder().withName("t").build()
-    assertNull(task.effortInWorkingDays)
-    task.createMutator().also {
-      it.setEffort(BigDecimal("1.5"))
-      it.commit()
-    }
-    assertEquals(BigDecimal("1.5"), task.effortInWorkingDays)
+  fun `effort carries its time unit and converts to days`() {
+    val effort = createEffort(BigDecimal("1.5"))
+    assertEquals(GPTimeUnitStack.DAY, effort.timeUnit)
+    assertEquals(1.5f, effort.getLength(GPTimeUnitStack.DAY))
+    assertEquals(BigDecimal("1.5"), effort.toDays())
+    assertEquals("20", createEffort(BigDecimal("20")).toDays().toPlainString())
+    assertEquals("2", createEffort(BigDecimal("2.0")).toDays().toPlainString())
   }
 
   @Test
@@ -86,11 +86,11 @@ class TestEffortFields {
     }.build()
     val task = taskManager.newTaskBuilder().withName("t").build()
     task.createMutator().also {
-      it.setEffort(BigDecimal("1.5"))
+      it.setEffort(createEffort(BigDecimal("1.5")))
       it.setEffortDriven(true)
       it.commit()
     }
-    assertTrue("setEffort[null, 1.5]" in calls, "calls: $calls")
+    assertTrue("setEffort[null, 1.5 day]" in calls, "calls: $calls")
     assertTrue("setEffortDriven[false, true]" in calls, "calls: $calls")
   }
 
@@ -99,7 +99,7 @@ class TestEffortFields {
     val model = TaskTableModel(taskManager.customPropertyManager)
     val task = taskManager.newTaskBuilder().withName("t").build()
     model.setValue(BigDecimal("1.5"), task, TaskDefaultColumn.EFFORT)
-    assertEquals(BigDecimal("1.5"), task.effort)
+    assertEquals(BigDecimal("1.5"), task.effort?.toDays())
     model.setValue(null, task, TaskDefaultColumn.EFFORT)
     assertNull(task.effort)
   }
@@ -112,23 +112,23 @@ class TestEffortFields {
     assertThrows(ValidationException::class.java) {
       model.setValue(BigDecimal("-0.5"), task, TaskDefaultColumn.EFFORT)
     }
-    assertEquals(BigDecimal("4"), task.effort)
+    assertEquals(BigDecimal("4"), task.effort?.toDays())
     assertThrows(ValidationException::class.java) {
       model.setValue(BigDecimal.ZERO, task, TaskDefaultColumn.EFFORT)
     }
-    assertEquals(BigDecimal("4"), task.effort, "zero effort is rejected, a blank cell clears the effort")
+    assertEquals(BigDecimal("4"), task.effort?.toDays(), "zero effort is rejected, a blank cell clears the effort")
   }
 
   @Test
   fun `a task created from a prototype takes effort and the flag along`() {
     val prototype = taskManager.newTaskBuilder().withName("proto").build()
     prototype.createMutator().also {
-      it.setEffort(BigDecimal("5"))
+      it.setEffort(createEffort(BigDecimal("5")))
       it.setEffortDriven(true)
       it.commit()
     }
     val copy = taskManager.newTaskBuilder().withPrototype(prototype).build()
-    assertEquals(BigDecimal("5"), copy.effort)
+    assertEquals(BigDecimal("5"), copy.effort?.toDays())
     assertTrue(copy.isEffortDriven)
   }
 
@@ -136,12 +136,12 @@ class TestEffortFields {
   fun `the unplugged clone keeps effort and the flag`() {
     val task = taskManager.newTaskBuilder().withName("t").build()
     task.createMutator().also {
-      it.setEffort(BigDecimal("2"))
+      it.setEffort(createEffort(BigDecimal("2")))
       it.setEffortDriven(true)
       it.commit()
     }
     val clone = task.unpluggedClone()
-    assertEquals(BigDecimal("2"), clone.effort)
+    assertEquals(BigDecimal("2"), clone.effort?.toDays())
     assertTrue(clone.isEffortDriven)
   }
 
@@ -149,13 +149,13 @@ class TestEffortFields {
   fun `importing tasks, as pasting from the clipboard does, keeps effort and the flag`() {
     val source = TestSetupHelper.newTaskManagerBuilder().build()
     source.newTaskBuilder().withName("t").build().createMutator().also {
-      it.setEffort(BigDecimal("1.5"))
+      it.setEffort(createEffort(BigDecimal("1.5")))
       it.setEffortDriven(true)
       it.commit()
     }
     taskManager.importData(source, emptyMap())
     val imported = taskManager.tasks.single()
-    assertEquals(BigDecimal("1.5"), imported.effort)
+    assertEquals(BigDecimal("1.5"), imported.effort?.toDays())
     assertTrue(imported.isEffortDriven)
   }
 
@@ -166,7 +166,7 @@ class TestEffortFields {
       it.isEffortDriven = true
     }
     val task = TaskLoader(taskManager, SimpleTreeCollapseView()).loadTask(null, xmlTask)
-    assertEquals(BigDecimal("16.25"), task.effort)
+    assertEquals(BigDecimal("16.25"), task.effort?.toDays())
     assertTrue(task.isEffortDriven)
   }
 }

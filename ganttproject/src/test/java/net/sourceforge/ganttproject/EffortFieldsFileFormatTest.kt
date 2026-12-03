@@ -18,6 +18,8 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 */
 package net.sourceforge.ganttproject
 
+import net.sourceforge.ganttproject.task.createEffort
+import net.sourceforge.ganttproject.task.toDays
 import biz.ganttproject.core.io.XmlProjectImporter
 import biz.ganttproject.core.io.parseXmlProject
 import biz.ganttproject.core.time.CalendarFactory
@@ -112,7 +114,7 @@ class EffortFieldsFileFormatTest {
 
     val reloaded = XmlProjectImporter().import(saved)
     val task = reloaded.taskManager.getTask(1)
-    assertEquals(BigDecimal("1.5"), task.effort, "effort has to be read back from the saved file:\n$saved")
+    assertEquals(BigDecimal("1.5"), task.effort?.toDays(), "effort has to be read back from the saved file:\n$saved")
     assertTrue(task.isEffortDriven, "effort-driven flag has to be read back from the saved file:\n$saved")
   }
 
@@ -122,7 +124,7 @@ class EffortFieldsFileFormatTest {
     assertTrue(saved.contains(""" effort="2""""), "effort has to be written as a number of days:\n$saved")
 
     val task = XmlProjectImporter().import(saved).taskManager.getTask(1)
-    assertEquals(BigDecimal("2"), task.effort, "effort has to be read back from the saved file:\n$saved")
+    assertEquals(BigDecimal("2"), task.effort?.toDays(), "effort has to be read back from the saved file:\n$saved")
   }
 
   @Test
@@ -131,7 +133,7 @@ class EffortFieldsFileFormatTest {
     assertTrue(saved.contains(""" effort="1.5""""), "effort has to be written as a number of days:\n$saved")
 
     val task = XmlProjectImporter().import(saved).taskManager.getTask(1)
-    assertEquals(BigDecimal("1.5"), task.effort, "effort has to be read back from the saved file:\n$saved")
+    assertEquals(BigDecimal("1.5"), task.effort?.toDays(), "effort has to be read back from the saved file:\n$saved")
   }
 
   @Test
@@ -144,21 +146,21 @@ class EffortFieldsFileFormatTest {
       txn = noTxn
     )) {
       project.taskManager.getTask(1).createMutator().also {
-        it.setEffort(BigDecimal("2"))
+        it.setEffort(createEffort(BigDecimal("2")))
         it.setEffortDriven(false)
         it.commit()
       }
     }
-    assertEquals(BigDecimal("2"), project.taskManager.getTask(1).effort)
+    assertEquals(BigDecimal("2"), project.taskManager.getTask(1).effort?.toDays())
 
     edit.undo()
     val restored = project.taskManager.getTask(1)
-    assertEquals(BigDecimal("1.5"), restored.effort)
+    assertEquals(BigDecimal("1.5"), restored.effort?.toDays())
     assertTrue(restored.isEffortDriven)
 
     edit.redo()
     val redone = project.taskManager.getTask(1)
-    assertEquals(BigDecimal("2"), redone.effort)
+    assertEquals(BigDecimal("2"), redone.effort?.toDays())
     assertFalse(redone.isEffortDriven)
   }
 
