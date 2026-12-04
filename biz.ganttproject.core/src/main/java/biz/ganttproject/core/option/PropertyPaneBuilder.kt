@@ -31,6 +31,14 @@ import java.time.LocalDate
  * row per element.
  */
 interface PropertyPaneBuilder {
+  fun skip(rowNum: Int = 1)
+
+  fun label(text: String)
+
+  fun label(text: ObservableString)
+
+  fun custom(node: Node, labelText: String? = null)
+
   fun binaryChoice(property: ObservableBoolean, options: (BooleanDisplayOptions.() -> Unit)? = null)
   /**
    * Adds a checkbox editor for the given boolean property.
@@ -41,6 +49,8 @@ interface PropertyPaneBuilder {
    * Adds a dropdown editor for the given property with enum values.
    */
   fun <E: Enum<E>> dropdown(property: ObservableEnum<E>, optionValues: (DropdownDisplayOptions<E>.()->Unit)? = null)
+
+  fun <E: Enum<E>> radioGroup(property: ObservableEnum<E>, optionValues: (DropdownDisplayOptions<E>.() -> Unit)? = null)
 
   /**
    * Adds a dropdown editor for the given property with the list values.

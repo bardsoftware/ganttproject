@@ -83,8 +83,20 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
 
   override fun title(title: String) = title(localizer.create(title))
 
-  fun skip(rowNum: Int = 1) {
+  override fun skip(rowNum: Int) {
     rowBuilders.add(LabelRowBuilder("\n".repeat(rowNum), "skip"))
+  }
+
+  override fun label(text: String) {
+    rowBuilders.add(LabelRowBuilder(text, "label"))
+  }
+
+  override fun label(text: ObservableString) {
+    rowBuilders.add(ObservableLabelRowBuilder(text))
+  }
+
+  override fun custom(node: Node, labelText: String?) {
+    rowBuilders.add(CustomRowBuilder(node, labelText))
   }
 
   override fun text(property: ObservableString, optionValues: (TextDisplayOptions.()->Unit)?) {
@@ -170,6 +182,13 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     })
   }
 
+  override fun <E: Enum<E>> radioGroup(property: ObservableEnum<E>, optionValues: (DropdownDisplayOptions<E>.() -> Unit)?) {
+    rowBuilders.add(run {
+      val options = optionValues?.let { DropdownDisplayOptions<E>().apply(it) }
+      createOptionItem(property, createEnumerationRadioGroup(property, options), options)
+    })
+  }
+
   override fun <T> dropdown(property: ObservableChoice<T>, displayOptions: (DropdownDisplayOptions<T>.()->Unit)?) {
     rowBuilders.add(run {
       val options = displayOptions?.let { DropdownDisplayOptions<T>().apply(it) }
@@ -246,6 +265,28 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     }
     val key2i18n: List<Pair<E, String>> = option.allValues.map { it to value2string(it) } .toList()
     return createDropdownEditor(option, key2i18n, displayOptions)
+  }
+
+  private fun <E: Enum<E>> createEnumerationRadioGroup(
+    option: ObservableEnum<E>, displayOptions: DropdownDisplayOptions<E>? = null
+  ): Node {
+    val value2string = displayOptions?.value2string ?: {
+      localizer.formatText("${option.id}.value.${it.name.lowercase()}")
+    }
+    val buttons = option.allValues.map { value ->
+      RadioButton(value2string(value)).also { button ->
+        button.isSelected = option.value == value
+        button.setOnAction { option.set(value, button) }
+        option.addWatcher { event ->
+          if (event.trigger != button) {
+            button.isSelected = event.newValue == value
+          }
+        }
+        option.isWritable.addWatcher { event -> button.isDisable = !event.newValue }
+        button.isDisable = !option.isWritable.value
+      }
+    }
+    return VBox(4.0, *buttons.toTypedArray())
   }
 
 
@@ -544,6 +585,35 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
   inner class LabelRowBuilder(val text: String, val styleClass: String): RowBuilder {
     override fun build(grid: GridPane, rowNum: Int): Int {
       gridPane.add(Label(text).also { it.styleClass.add(styleClass) }, 0, rowNum, 2, 1)
+      return rowNum
+    }
+  }
+
+  inner class ObservableLabelRowBuilder(private val text: ObservableString): RowBuilder {
+    override fun build(grid: GridPane, rowNum: Int): Int {
+      val label = Label(text.value).also { it.styleClass.add("label") }
+      text.addWatcher { label.text = it.newValue }
+      gridPane.add(label, 0, rowNum, 2, 1)
+      return rowNum
+    }
+  }
+
+  inner class CustomRowBuilder(private val node: Node, private val labelText: String?): RowBuilder {
+    override fun build(grid: GridPane, rowNum: Int): Int {
+      if (labelText == null) {
+        grid.add(node, 0, rowNum, 2, 1)
+      } else {
+        val label = Label(labelText).also { it.styleClass.add("label") }
+        grid.add(label, 0, rowNum)
+        GridPane.setHalignment(label, HPos.RIGHT)
+        GridPane.setValignment(label, VPos.TOP)
+        grid.add(node, 1, rowNum)
+        GridPane.setHgrow(node, Priority.ALWAYS)
+      }
+      if (node is Region) {
+        node.minWidth = MIN_COLUMN_WIDTH
+        node.maxWidth = Double.MAX_VALUE
+      }
       return rowNum
     }
   }
