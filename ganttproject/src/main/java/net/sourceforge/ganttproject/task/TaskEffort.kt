@@ -22,11 +22,14 @@ import biz.ganttproject.core.time.TimeDuration
 import biz.ganttproject.core.time.TimeDurationImpl
 import biz.ganttproject.core.time.impl.GPTimeUnitStack
 import java.math.BigDecimal
+import java.math.RoundingMode
 
 /**
- * Creates a task effort of the given number of days. Fractions of a day are kept, e.g. 1.5 days.
+ * Creates a task effort of the given number of days, rounded half up to whole days, e.g. 1.5 days become 2.
+ * Values typed into the task table and values read from a project file both come through here.
  */
-fun createEffort(days: BigDecimal): TimeDuration = TimeDurationImpl(GPTimeUnitStack.DAY, days.toFloat())
+fun createEffort(days: BigDecimal): TimeDuration =
+  TimeDurationImpl(GPTimeUnitStack.DAY, days.setScale(0, RoundingMode.HALF_UP).toFloat())
 
 /**
  * Converts this duration to a decimal number of days, e.g. 2 or 1.5. This is how the effort is written

@@ -168,12 +168,13 @@ class TaskTableModel(private val customColumnsManager: CustomPropertyManager): T
       }
       TaskDefaultColumn.EFFORT -> {
         // A blank cell (null) means "no effort", so zero is rejected along with negative values.
-        val effort = decimalValue(value)
-        if (effort != null && effort.signum() <= 0) {
+        // The effort is rounded to whole days first, so e.g. 0.4 is rejected as it would become zero.
+        val effort = decimalValue(value)?.let(::createEffort)
+        if (effort != null && effort.getLength(GPTimeUnitStack.DAY) <= 0f) {
           throw ValidationException("Effort must be positive")
         }
         node.createMutator().also {
-          it.setEffort(effort?.let(::createEffort))
+          it.setEffort(effort)
           it.commit()
         }
       }
