@@ -109,12 +109,12 @@ class EffortFieldsFileFormatTest {
 
   @Test
   fun `effort and effort-driven flag survive a save and load`() {
-    val loaded = XmlProjectImporter().import(projectXml("""effort="1.5" effort-driven="true""""))
+    val loaded = XmlProjectImporter().import(projectXml("""effort="3" effort-driven="true""""))
     val saved = save(loaded)
 
     val reloaded = XmlProjectImporter().import(saved)
     val task = reloaded.taskManager.getTask(1)
-    assertEquals(BigDecimal("1.5"), task.effort?.toDays(), "effort has to be read back from the saved file:\n$saved")
+    assertEquals(BigDecimal("3"), task.effort?.toDays(), "effort has to be read back from the saved file:\n$saved")
     assertTrue(task.isEffortDriven, "effort-driven flag has to be read back from the saved file:\n$saved")
   }
 
@@ -128,17 +128,20 @@ class EffortFieldsFileFormatTest {
   }
 
   @Test
-  fun `effort of half a day is saved and loaded unchanged`() {
+  fun `a fractional effort in the file is rounded to whole days`() {
     val saved = save(XmlProjectImporter().import(projectXml("""effort="1.5"""")))
-    assertTrue(saved.contains(""" effort="1.5""""), "effort has to be written as a number of days:\n$saved")
+    assertTrue(saved.contains(""" effort="2""""), "1.5 days have to be rounded up to 2:\n$saved")
 
     val task = XmlProjectImporter().import(saved).taskManager.getTask(1)
-    assertEquals(BigDecimal("1.5"), task.effort?.toDays(), "effort has to be read back from the saved file:\n$saved")
+    assertEquals(BigDecimal("2"), task.effort?.toDays(), "effort has to be read back from the saved file:\n$saved")
+
+    val roundedUp = XmlProjectImporter().import(projectXml("""effort="2.25"""")).taskManager.getTask(1)
+    assertEquals(BigDecimal("3"), roundedUp.effort?.toDays(), "2.25 days have to be rounded up to 3")
   }
 
   @Test
   fun `undo of an edit brings the previous effort and flag back`() {
-    val project = XmlProjectImporter().import(projectXml("""effort="1.5" effort-driven="true""""))
+    val project = XmlProjectImporter().import(projectXml("""effort="3" effort-driven="true""""))
     val edit = UndoableEditImpl(UndoableEditImpl.Args(
       displayName = "Edit effort",
       newAutosave = { autosaveDocument(project) },
@@ -155,7 +158,7 @@ class EffortFieldsFileFormatTest {
 
     edit.undo()
     val restored = project.taskManager.getTask(1)
-    assertEquals(BigDecimal("1.5"), restored.effort?.toDays())
+    assertEquals(BigDecimal("3"), restored.effort?.toDays())
     assertTrue(restored.isEffortDriven)
 
     edit.redo()
