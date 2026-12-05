@@ -32,6 +32,23 @@ jobs:
             - name: 'Set up Cloud SDK'
               uses: 'google-github-actions/setup-gcloud@v1'
 
+            - name: Import GPG signing key
+              env:
+                  GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+              run: |
+                  if [[ -z "$GPG_PRIVATE_KEY" ]]; then
+                      echo "GPG_PRIVATE_KEY secret is required" >&2
+                      exit 1
+                  fi
+                  if [[ "$GPG_PRIVATE_KEY" == *"-----BEGIN PGP PRIVATE KEY BLOCK-----"* ]]; then
+                      printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
+                  else
+                      printf '%s' "$GPG_PRIVATE_KEY" | base64 --decode | gpg --batch --import
+                  fi
+
             - name: Build minor update
+              env:
+                  GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+                  GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
               run: |
                   build-bin/package-update.sh

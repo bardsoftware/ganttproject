@@ -13,7 +13,7 @@ def readVersion() {
 }
 version = readVersion()
 // Config for all projects: deps come from Maven repository,
-// compile using Java 17, libs normally sit in lib
+// compile using Java 21, libs normally sit in lib
 allprojects {
     configurations {
         direct
@@ -67,7 +67,6 @@ subprojects {
     group 'biz.ganttproject'
     //version = "${readVersion()}"
     version = new Date().format("yy.MM.dd") + "-SNAPSHOT"
-    version = "3.4.3400"
 }
 
 
