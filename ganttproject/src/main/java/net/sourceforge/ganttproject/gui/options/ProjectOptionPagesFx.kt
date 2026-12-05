@@ -27,6 +27,7 @@ import biz.ganttproject.core.calendar.WeekendCalendarImpl
 import biz.ganttproject.core.option.ObservableChoice
 import biz.ganttproject.core.option.ObservableDate
 import biz.ganttproject.core.option.ObservableEnum
+import biz.ganttproject.core.option.ObservableProperty
 import biz.ganttproject.core.option.ObservableString
 import javafx.collections.FXCollections
 import javafx.geometry.Insets
@@ -73,9 +74,14 @@ class ProjectBasicOptionPageFx(private val project: IGanttProject) {
     text(organization) { labelText = RootLocalizer.formatText("organization") }
     text(webLink) {
       labelText = RootLocalizer.formatText("webLink")
-      rightNode = Button("↗").apply {
+      rightNode = Button(RootLocalizer.formatText("openWebLink")).apply {
+        editorStyles.add("weblink")
         tooltip = Tooltip(RootLocalizer.formatText("webLink"))
-        setOnAction { webLink.value?.takeIf { it.isNotBlank() }?.let(BrowserControl::displayURL) }
+        setOnAction { webLink.value?.takeIf { it.isNotBlank() }?.let { url ->
+          SwingUtilities::invokeLater {
+            BrowserControl.displayURL(url)
+          }
+        }}
       }
     }
     text(description) {
@@ -86,14 +92,11 @@ class ProjectBasicOptionPageFx(private val project: IGanttProject) {
   }
 
   fun commit() {
-    if (name.value != project.projectName || organization.value != project.organization ||
-      webLink.value != project.webLink || description.value != project.description) {
-      SwingUtilities.invokeLater {
-        project.projectName = name.value ?: ""
-        project.organization = organization.value ?: ""
-        project.webLink = webLink.value ?: ""
-        project.description = description.value ?: ""
-      }
+    ObservableProperty.whenAnyChanged(name, organization, webLink, description) {
+      project.projectName = name.value ?: ""
+      project.organization = organization.value ?: ""
+      project.webLink = webLink.value ?: ""
+      project.description = description.value ?: ""
     }
   }
 }

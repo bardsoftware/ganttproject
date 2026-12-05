@@ -120,31 +120,13 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     })
   }
 
-  override fun binaryChoice(property: ObservableBoolean, options: (BooleanDisplayOptions.() -> Unit)?) {
-    val options = options?.let { BooleanDisplayOptions().apply(it) } ?: BooleanDisplayOptions()
-    when (options.editorStyle) {
-      BooleanEditorStyle.CHECKBOX -> doCheckbox(property, options)
-      BooleanEditorStyle.RADIO -> doRadio(property, options)
-      else -> {
-        println("Unsupported editor style: ${options.editorStyle}, using checkbox")
-        checkbox(property)
-      }
-    }
-  }
-
-  override fun checkbox(property: ObservableBoolean) {
-    doCheckbox(property, null)
-  }
-
-  private fun doCheckbox(property: ObservableBoolean, displayOptions: BooleanDisplayOptions?) {
+  override fun checkbox(property: ObservableBoolean, options: (BooleanDisplayOptions.() -> Unit)?) {
+    val displayOptions = options?.let { BooleanDisplayOptions().apply(it) }
     rowBuilders.add(createOptionItem(property, createBooleanOptionEditor(property), displayOptions))
   }
 
-  override fun radio(property: ObservableBoolean) {
-    doRadio(property, null)
-  }
-
-  private fun doRadio(property: ObservableBoolean, displayOptions: BooleanDisplayOptions?) {
+  override fun radio(property: ObservableBoolean, options: (BooleanDisplayOptions.() -> Unit)?) {
+    val displayOptions = options?.let { BooleanDisplayOptions().apply(it) }
     rowBuilders.add(run {
       createOptionItem(property, createRadioButtonOptionEditor(property, displayOptions).component, displayOptions)
     })
@@ -182,9 +164,9 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     })
   }
 
-  override fun <E: Enum<E>> radioGroup(property: ObservableEnum<E>, optionValues: (DropdownDisplayOptions<E>.() -> Unit)?) {
+  override fun <E: Enum<E>> radioGroup(property: ObservableEnum<E>, optionValues: (RadioGroupDisplayOptions<E>.() -> Unit)?) {
     rowBuilders.add(run {
-      val options = optionValues?.let { DropdownDisplayOptions<E>().apply(it) }
+      val options = optionValues?.let { RadioGroupDisplayOptions<E>().apply(it) }
       createOptionItem(property, createEnumerationRadioGroup(property, options), options)
     })
   }
@@ -268,7 +250,7 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
   }
 
   private fun <E: Enum<E>> createEnumerationRadioGroup(
-    option: ObservableEnum<E>, displayOptions: DropdownDisplayOptions<E>? = null
+    option: ObservableEnum<E>, displayOptions: RadioGroupDisplayOptions<E>? = null
   ): Node {
     val value2string = displayOptions?.value2string ?: {
       localizer.formatText("${option.id}.value.${it.name.lowercase()}")
@@ -286,7 +268,7 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
         button.isDisable = !option.isWritable.value
       }
     }
-    return VBox(4.0, *buttons.toTypedArray())
+    return VBox(5.0, *buttons.toTypedArray())
   }
 
 

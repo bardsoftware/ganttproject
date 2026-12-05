@@ -87,6 +87,19 @@ sealed class ObservableProperty<T>(
       code(value)
     }
   }
+
+  companion object {
+    fun whenAnyChanged(vararg options: ObservableProperty<*>, code: ()->Unit) {
+      var anyChanges = false
+      options.takeWhile {
+        it.ifChanged { anyChanges = true }
+        !anyChanges
+      }
+      if (anyChanges) {
+        code()
+      }
+    }
+  }
 }
 
 class ObservableString(

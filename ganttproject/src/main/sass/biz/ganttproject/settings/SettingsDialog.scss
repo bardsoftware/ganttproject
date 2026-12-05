@@ -17,6 +17,8 @@
  * along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
  */
 @import "../app/theme";
+@import "../app/textfields.scss";
+
 .dlg-list-view-editor.dlg-settings {
   .content-pane {
     .list-view {
@@ -59,6 +61,14 @@
     }
     .column-item-cell-empty {
       -fx-background-color: transparent;
+    }
+
+    .property-pane {
+      -fx-padding: 20 20 20 20;
+
+      .weblink {
+        @include textfield-with-button($gp-light-gray, $gp-dark-gray);
+      }
     }
   }
 }
