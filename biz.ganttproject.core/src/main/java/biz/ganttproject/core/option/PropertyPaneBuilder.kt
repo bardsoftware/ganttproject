@@ -31,16 +31,58 @@ import java.time.LocalDate
  * row per element.
  */
 interface PropertyPaneBuilder {
-  fun binaryChoice(property: ObservableBoolean, options: (BooleanDisplayOptions.() -> Unit)? = null)
+  /**
+   * Adds an empty vertical gap that spans the whole pane width.
+   *
+   * @param rowNum the height of the gap, measured in text lines.
+   */
+  fun skip(rowNum: Int = 1)
+
+  /**
+   * Adds a row with static text that spans the whole pane width.
+   *
+   * @param text the text to show. It is shown exactly as given, so pass already localized text.
+   */
+  fun label(text: String)
+
+  /**
+   * Adds a row with text that spans the whole pane width and updates when the property value changes.
+   *
+   * @param text the property with the text to show.
+   */
+  fun label(text: ObservableString)
+
+  /**
+   * Adds a row with an arbitrary node. Use it when none of the standard editors fits.
+   *
+   * @param node the node to add.
+   * @param labelText the label text, shown as given. If it is null, the node spans the whole pane width.
+   *   Otherwise, the label goes in the label column and the node goes in the editor column.
+   */
+  fun custom(node: Node, labelText: String? = null)
+
   /**
    * Adds a checkbox editor for the given boolean property.
+   *
+   * @param options the display options, such as label text and position. `editorStyle`, `yesLabel` and `noLabel`
+   *   have no effect on this editor.
    */
-  fun checkbox(property: ObservableBoolean)
+  fun checkbox(property: ObservableBoolean, options: (BooleanDisplayOptions.() -> Unit)? = null)
 
   /**
    * Adds a dropdown editor for the given property with enum values.
    */
   fun <E: Enum<E>> dropdown(property: ObservableEnum<E>, optionValues: (DropdownDisplayOptions<E>.()->Unit)? = null)
+
+  /**
+   * Adds a group of radio buttons for the given property with enum values. The group has one button for each value,
+   * stacked vertically. Selecting a button sets the property value. The buttons are disabled when the property
+   * is not writable.
+   *
+   * @param optionValues the display options. `value2string` sets the button labels. If it is not set, labels are
+   *   localized with the `<property id>.value.<lowercase value name>` keys.
+   */
+  fun <E: Enum<E>> radioGroup(property: ObservableEnum<E>, optionValues: (RadioGroupDisplayOptions<E>.() -> Unit)? = null)
 
   /**
    * Adds a dropdown editor for the given property with the list values.
@@ -52,7 +94,13 @@ interface PropertyPaneBuilder {
    */
   fun files(property: ObservableFiles, optionValues: (FileDisplayOptions.() -> Unit)? = null)
 
-  fun radio(property: ObservableBoolean)
+  /**
+   * Adds a pair of yes/no radio buttons for the given boolean property.
+   *
+   * @param options the display options. `yesLabel` and `noLabel` replace the default button labels.
+   *   `editorStyle` has no effect on this editor.
+   */
+  fun radio(property: ObservableBoolean, options: (BooleanDisplayOptions.() -> Unit)? = null)
 
   /**
    * Adds a color editor for the given property.
@@ -142,5 +190,12 @@ data class DateDisplayOptions(
  */
 data class DropdownDisplayOptions<E>(
   var cellFactory: ((ListCell<Pair<E, String>>, Pair<E, String>) -> Node)? = null,
+  var value2string: ((E) -> String)? = null
+) : PropertyDisplayOptions<E>()
+
+/**
+ * Options for displaying radio button groups in a property pane.
+ */
+data class RadioGroupDisplayOptions<E>(
   var value2string: ((E) -> String)? = null
 ) : PropertyDisplayOptions<E>()
