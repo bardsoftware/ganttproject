@@ -107,6 +107,8 @@ interface ProjectDatabase {
     fun setCompletionPercentage(oldValue: Int, newValue: Int)
     fun setCost(oldValue: Task.Cost, newValue: Task.Cost)
     fun setCritical(oldValue: Boolean, newValue: Boolean)
+    fun setEffort(oldValue: TimeDuration?, newValue: TimeDuration?)
+    fun setEffortDriven(oldValue: Boolean, newValue: Boolean)
     fun setCustomProperties(oldCustomProperties: CustomPropertyHolder, newCustomProperties: CustomPropertyHolder)
     fun setDuration(oldValue: TimeDuration, newValue: TimeDuration)
     fun setEarliestStart(oldValue: GanttCalendar?, newValue: GanttCalendar?)
