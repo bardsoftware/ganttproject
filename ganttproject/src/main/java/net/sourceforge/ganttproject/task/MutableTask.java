@@ -72,5 +72,9 @@ public interface MutableTask {
 
   void setCost(Task.Cost cost);
 
+  void setEffort(TimeDuration effort);
+
+  void setEffortDriven(boolean effortDriven);
+
   void setCustomProperties(CustomPropertyHolder customProperties) throws CustomColumnsException;
 }

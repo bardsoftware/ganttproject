@@ -97,6 +97,14 @@ class H2TaskUpdateBuilder(
     append(TASK.COST, newValue.value)
   }
 
+  override fun setEffort(oldValue: TimeDuration?, newValue: TimeDuration?) {
+    // Effort is not stored in the database yet.
+  }
+
+  override fun setEffortDriven(oldValue: Boolean, newValue: Boolean) {
+    // Effort is not stored in the database yet.
+  }
+
   override fun setCritical(oldValue: Boolean, newValue: Boolean) {
     // The value of this property is calculated by the scheduler and is written into the database by
     // ProjectDatabase::updateBuiltInCalculatedColumns

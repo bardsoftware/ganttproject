@@ -247,7 +247,7 @@ abstract class BaseTreeTableComponent<NodeType, BuiltinColumnType: BuiltinColumn
 interface TableModel<NodeType, DefaultColumnType: BuiltinColumn> {
   fun getValueAt(t: NodeType, defaultColumn: DefaultColumnType): Any?
   fun getValue(t: NodeType, customProperty: CustomPropertyDefinition): Any?
-  fun setValue(value: Any, node: NodeType, property: DefaultColumnType)
+  fun setValue(value: Any?, node: NodeType, property: DefaultColumnType)
   fun setValue(value: Any, node: NodeType, column: CustomPropertyDefinition)
 }
 

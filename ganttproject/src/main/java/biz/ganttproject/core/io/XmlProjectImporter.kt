@@ -36,6 +36,7 @@ import net.sourceforge.ganttproject.task.CostStub
 import net.sourceforge.ganttproject.task.Task
 import net.sourceforge.ganttproject.task.Task.DEFAULT_PRIORITY
 import net.sourceforge.ganttproject.task.algorithm.AlgorithmBase
+import net.sourceforge.ganttproject.task.createEffort
 import net.sourceforge.ganttproject.task.dependency.TaskDependency.Hardness
 import net.sourceforge.ganttproject.task.dependency.TaskDependencyException
 import net.sourceforge.ganttproject.task.dependency.constraint.FinishStartConstraintImpl
@@ -274,6 +275,9 @@ class XmlProjectImporter(private val ganttProject: GanttProjectImpl = GanttProje
     xmlTask.earliestStartDate?.let { task.setThirdDate(GanttCalendar.parseXMLDate(it)) }
     task.thirdDateConstraint = xmlTask.thirdDateConstraint ?: 0
     task.cost = CostStub(xmlTask.costManualValue ?: BigDecimal.ZERO, xmlTask.isCostCalculated ?: true)
+    // A negative effort makes no sense and is ignored, zero is kept.
+    task.effort = xmlTask.effort?.takeIf { it.signum() >= 0 }?.let(::createEffort)
+    task.isEffortDriven = xmlTask.isEffortDriven ?: false
     xmlTask.shape?.let {
       task.shape = buildShapePaint(it, task.color)
     }

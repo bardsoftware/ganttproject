@@ -40,6 +40,7 @@ import net.sourceforge.ganttproject.task.CostStub
 import net.sourceforge.ganttproject.task.Task
 import net.sourceforge.ganttproject.task.TaskManager
 import net.sourceforge.ganttproject.task.TaskView
+import net.sourceforge.ganttproject.task.createEffort
 import net.sourceforge.ganttproject.task.dependency.TaskDependency.Hardness
 import net.sourceforge.ganttproject.task.dependency.TaskDependencyException
 import net.sourceforge.ganttproject.task.dependency.constraint.FinishStartConstraintImpl
@@ -139,6 +140,9 @@ class TaskLoader(private val taskManager: TaskManager, private val treeCollapseV
       val costValue = child.costManualValue
       val isCostCalculated = child.isCostCalculated
       task.cost = CostStub(costValue ?: BigDecimal.ZERO, isCostCalculated ?: true)
+      // A negative effort makes no sense and is ignored, zero is kept.
+      task.effort = child.effort?.takeIf { it.signum() >= 0 }?.let(::createEffort)
+      task.isEffortDriven = child.isEffortDriven ?: false
       child.notes?.let {
         task.notes = it
       }

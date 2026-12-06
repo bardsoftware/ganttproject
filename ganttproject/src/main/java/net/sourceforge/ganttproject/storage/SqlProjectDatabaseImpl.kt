@@ -565,6 +565,14 @@ class SqlTaskUpdateBuilder(private val task: Task,
     // TODO("Not yet implemented")
   }
 
+  override fun setEffort(oldValue: TimeDuration?, newValue: TimeDuration?) {
+    // TODO("Not yet implemented")
+  }
+
+  override fun setEffortDriven(oldValue: Boolean, newValue: Boolean) {
+    // TODO("Not yet implemented")
+  }
+
   override fun setProjectTask(oldValue: Boolean, newValue: Boolean) =
     appendUpdate(TASK.IS_PROJECT_TASK, oldValue, newValue)
 }

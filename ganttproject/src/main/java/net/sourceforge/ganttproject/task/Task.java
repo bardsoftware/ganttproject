@@ -109,6 +109,15 @@ public interface Task extends MutableTask, IdentifiableRow {
 
   Cost getCost();
 
+  /**
+   * Estimated effort of this task. The duration carries its time unit, so it can be converted, e.g.
+   * {@code getEffort().getLength(GPTimeUnitStack.DAY)}. {@code null} means no effort is set.
+   */
+  TimeDuration getEffort();
+
+  /** Whether the task duration is expected to follow from its effort and assignments. */
+  boolean isEffortDriven();
+
   TaskMutator createMutator();
 
   TaskMutator createMutatorFixingDuration();
