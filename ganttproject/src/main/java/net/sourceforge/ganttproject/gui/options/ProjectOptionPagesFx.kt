@@ -29,15 +29,16 @@ import biz.ganttproject.core.option.ObservableDate
 import biz.ganttproject.core.option.ObservableEnum
 import biz.ganttproject.core.option.ObservableProperty
 import biz.ganttproject.core.option.ObservableString
+import javafx.application.Platform
 import javafx.collections.FXCollections
 import javafx.geometry.Insets
 import javafx.scene.Node
 import javafx.scene.control.Button
 import javafx.scene.control.Label
-import javafx.scene.control.ListCell
 import javafx.scene.control.ListView
 import javafx.scene.control.TextField
-import javafx.scene.control.TextInputDialog
+import javafx.scene.control.cell.TextFieldListCell
+import javafx.scene.input.KeyEvent
 import javafx.scene.layout.BorderPane
 import javafx.scene.layout.FlowPane
 import javafx.scene.layout.HBox
@@ -102,61 +103,104 @@ class ProjectBasicOptionPageFx(private val project: IGanttProject) {
 }
 
 class ProjectRolesOptionPageFx(private val project: IGanttProject) {
-  private data class RoleDraft(val role: Role?, var name: String)
+  private data class RoleDraft(val role: Role?, var name: String, val isPlaceholder: Boolean = false)
 
   private val originalRoles = project.roleManager.projectLevelRoles.toList()
-  private val roleItems = FXCollections.observableArrayList(originalRoles.map { RoleDraft(it, it.name) })
+  // The placeholder row is always the last item. Committing a name in it creates a new role.
+  private val placeholder = RoleDraft(null, "", isPlaceholder = true)
+  private val roleItems = FXCollections.observableArrayList(originalRoles.map { RoleDraft(it, it.name) } + placeholder)
+  // Text typed on the selected placeholder row before its editor opened.
+  private var pendingEditText: String? = null
+
   private val rolesList = ListView(roleItems).apply {
     isEditable = true
-    setCellFactory {
-      object : ListCell<RoleDraft>() {
-        private val editor = TextField()
-
-        init {
-          editor.setOnAction { commitEdit(item.copy(name = editor.text)) }
-          editor.focusedProperty().addListener { _, _, focused ->
-            if (!focused && isEditing) commitEdit(item.copy(name = editor.text))
+    setCellFactory { RoleNameCell() }
+    setOnEditCommit { evt ->
+      val current = roleItems.getOrNull(evt.index) ?: return@setOnEditCommit
+      if (current.isPlaceholder) {
+        val name = evt.newValue.name
+        if (name.isNotBlank()) {
+          // Deferred: ListCell.commitEdit still updates this cell after the event is handled.
+          Platform.runLater {
+            val index = roleItems.lastIndex
+            roleItems.add(index, RoleDraft(null, name))
+            selectionModel.clearAndSelect(index)
           }
         }
-
-        override fun startEdit() {
-          if (isEmpty || !listView.isEditable) return
-          super.startEdit()
-          editor.text = item.name
-          text = null
-          graphic = editor
-          editor.requestFocus()
-          editor.selectAll()
-        }
-
-        override fun cancelEdit() {
-          super.cancelEdit()
-          text = item?.name
-          graphic = null
-        }
-
-        override fun updateItem(value: RoleDraft?, empty: Boolean) {
-          super.updateItem(value, empty)
-          if (empty || value == null) {
-            text = null
-            graphic = null
-          } else if (isEditing) {
-            editor.text = value.name
-            text = null
-            graphic = editor
-          } else {
-            text = value.name
-            graphic = null
-          }
-        }
-
-        override fun commitEdit(value: RoleDraft) {
-          super.commitEdit(value)
-          if (index >= 0 && index < roleItems.size) roleItems[index] = value
-        }
+      } else {
+        roleItems[evt.index] = evt.newValue
+      }
+    }
+    // Typing on the selected placeholder row starts editing it with the typed text.
+    addEventFilter(KeyEvent.KEY_TYPED) { evt ->
+      val index = selectionModel.selectedIndex
+      val ch = evt.character
+      if (editingIndex < 0 && roleItems.getOrNull(index)?.isPlaceholder == true
+        && ch.isNotEmpty() && !ch[0].isISOControl() && !evt.isShortcutDown) {
+        pendingEditText = ch
+        edit(index)
+        evt.consume()
       }
     }
     prefHeight = 250.0
+    minHeight = 150.0
+  }
+
+  /**
+   * Edits the role name in place. The edit is committed with Enter or when the text field loses focus,
+   * and cancelled with Esc. An empty name keeps the existing role name.
+   */
+  private inner class RoleNameCell : TextFieldListCell<RoleDraft>() {
+    private var isFocusListenerInstalled = false
+
+    init {
+      converter = object : StringConverter<RoleDraft>() {
+        override fun toString(value: RoleDraft?): String = when {
+          value == null -> ""
+          value.isPlaceholder -> RootLocalizer.formatText("optionPage.project.roles.placeholder")
+          else -> value.name
+        }
+        override fun fromString(text: String?): RoleDraft {
+          val draft = item
+          val name = text?.trim().orEmpty()
+          return if (name.isEmpty() && draft.role != null) draft else draft.copy(name = name)
+        }
+      }
+    }
+
+    override fun updateItem(item: RoleDraft?, empty: Boolean) {
+      super.updateItem(item, empty)
+      updatePlaceholderStyle()
+    }
+
+    override fun startEdit() {
+      super.startEdit()
+      val editor = graphic as? TextField ?: return
+      updatePlaceholderStyle()
+      editor.promptText = RootLocalizer.formatText("optionPage.project.roles.undefinedValueLabel")
+      if (item?.isPlaceholder == true) {
+        editor.text = pendingEditText ?: ""
+        editor.positionCaret(editor.text.length)
+      }
+      pendingEditText = null
+      if (!isFocusListenerInstalled) {
+        editor.focusedProperty().addListener { _, _, focused ->
+          if (!focused && isEditing) commitEdit(converter.fromString(editor.text))
+        }
+        isFocusListenerInstalled = true
+      }
+    }
+
+    override fun cancelEdit() {
+      super.cancelEdit()
+      updatePlaceholderStyle()
+    }
+
+    private fun updatePlaceholderStyle() {
+      style = if (!isEmpty && item?.isPlaceholder == true && !isEditing) {
+        "-fx-font-style: italic; -fx-text-fill: -fx-mid-text-color;"
+      } else ""
+    }
   }
 
   val node: Node = properties {
@@ -167,15 +211,18 @@ class ProjectRolesOptionPageFx(private val project: IGanttProject) {
       center = rolesList
       val add = Button(RootLocalizer.formatText("add")).apply {
         setOnAction {
-          val dialog = TextInputDialog("")
-          dialog.title = RootLocalizer.formatText("resourceRole")
-          dialog.headerText = null
-          dialog.contentText = RootLocalizer.formatText("optionPage.project.roles.undefinedValueLabel")
-          dialog.showAndWait().ifPresent { value -> roleItems.add(RoleDraft(null, value)) }
+          val index = roleItems.lastIndex
+          rolesList.selectionModel.clearAndSelect(index)
+          rolesList.scrollTo(index)
+          // Make sure that the cell for the placeholder row exists before we start editing it.
+          rolesList.layout()
+          rolesList.edit(index)
         }
       }
       val delete = Button(RootLocalizer.formatText("delete")).apply {
-        setOnAction { rolesList.selectionModel.selectedItem?.let(roleItems::remove) }
+        setOnAction {
+          rolesList.selectionModel.selectedItem?.takeIf { !it.isPlaceholder }?.let(roleItems::remove)
+        }
       }
       bottom = HBox(6.0, add, delete).apply { padding = Insets(6.0, 0.0, 0.0, 0.0) }
       padding = Insets(6.0)
@@ -184,13 +231,14 @@ class ProjectRolesOptionPageFx(private val project: IGanttProject) {
 
   fun commit() {
     val roleSet = project.roleManager.projectRoleSet
-    val retained = roleItems.mapNotNull { it.role }.toSet()
+    val drafts = roleItems.filterNot { it.isPlaceholder }
+    val retained = drafts.mapNotNull { it.role }.toSet()
     SwingUtilities.invokeLater {
       originalRoles.filterNot { it in retained }.forEach(roleSet::deleteRole)
-      roleItems.forEach { draft ->
+      drafts.forEach { draft ->
         if (draft.role != null) {
           if (draft.role.name != draft.name) draft.role.name = draft.name
-        } else {
+        } else if (draft.name.isNotBlank()) {
           roleSet.createRole(draft.name)
         }
       }
