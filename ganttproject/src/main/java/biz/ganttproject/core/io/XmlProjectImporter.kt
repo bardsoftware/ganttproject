@@ -275,7 +275,8 @@ class XmlProjectImporter(private val ganttProject: GanttProjectImpl = GanttProje
     xmlTask.earliestStartDate?.let { task.setThirdDate(GanttCalendar.parseXMLDate(it)) }
     task.thirdDateConstraint = xmlTask.thirdDateConstraint ?: 0
     task.cost = CostStub(xmlTask.costManualValue ?: BigDecimal.ZERO, xmlTask.isCostCalculated ?: true)
-    task.effort = xmlTask.effort?.let(::createEffort)
+    // A negative effort makes no sense and is ignored, zero is kept.
+    task.effort = xmlTask.effort?.takeIf { it.signum() >= 0 }?.let(::createEffort)
     task.isEffortDriven = xmlTask.isEffortDriven ?: false
     xmlTask.shape?.let {
       task.shape = buildShapePaint(it, task.color)

@@ -28,7 +28,10 @@ import com.fasterxml.jackson.dataformat.xml.deser.FromXmlParser
 import com.fasterxml.jackson.dataformat.xml.ser.ToXmlGenerator
 import java.math.BigDecimal
 
-/** Task effort, a decimal number of days. Half days are allowed, e.g. effort="1.5". */
+/**
+ * Task effort, a number of days. A fractional value such as effort="1.5" is read, but rounded up to whole days
+ * when the project is loaded, so it becomes 2.
+ */
 const val XML_TASK_EFFORT = "effort"
 const val XML_TASK_IS_EFFORT_DRIVEN = "effort-driven"
 

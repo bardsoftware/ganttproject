@@ -139,6 +139,37 @@ class EffortFieldsFileFormatTest {
     assertEquals(BigDecimal("3"), roundedUp.effort?.toDays(), "2.25 days have to be rounded up to 3")
   }
 
+  /**
+   * Loads the tasks of the given document with TaskLoader, the way an opened project file or a restored
+   * autosave is read, rather than with XmlProjectImporter.
+   */
+  private fun loadWithTaskLoader(xml: String): IGanttProject {
+    val project = XmlProjectImporter().import(projectXml())
+    (project.taskManager as TaskManagerImpl).projectListener.projectClosed()
+    TaskTagHandler(project.taskManager, SimpleTreeCollapseView()).process(parseXmlProject(xml))
+    return project
+  }
+
+  @Test
+  fun `a negative effort in the file is ignored`() {
+    listOf("-1", "-0.4").forEach { value ->
+      val imported = XmlProjectImporter().import(projectXml("""effort="$value"""")).taskManager.getTask(1)
+      assertNull(imported.effort, "XmlProjectImporter has to ignore effort=\"$value\"")
+
+      val loaded = loadWithTaskLoader(projectXml("""effort="$value"""")).taskManager.getTask(1)
+      assertNull(loaded.effort, "TaskLoader has to ignore effort=\"$value\"")
+    }
+  }
+
+  @Test
+  fun `a zero effort in the file is loaded as zero`() {
+    val imported = XmlProjectImporter().import(projectXml("""effort="0"""")).taskManager.getTask(1)
+    assertEquals(BigDecimal("0"), imported.effort?.toDays(), "XmlProjectImporter has to keep effort=\"0\"")
+
+    val loaded = loadWithTaskLoader(projectXml("""effort="0"""")).taskManager.getTask(1)
+    assertEquals(BigDecimal("0"), loaded.effort?.toDays(), "TaskLoader has to keep effort=\"0\"")
+  }
+
   @Test
   fun `undo of an edit brings the previous effort and flag back`() {
     val project = XmlProjectImporter().import(projectXml("""effort="3" effort-driven="true""""))
