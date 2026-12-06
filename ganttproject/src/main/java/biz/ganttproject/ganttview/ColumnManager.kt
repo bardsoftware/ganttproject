@@ -44,7 +44,9 @@ class ColumnManager(
   expressionAutoCompletion: (String, Int) -> List<Completion>,
   private val applyExecutor: ApplyExecutorType,
   hasCalculatedProperties: Boolean,
-  builtinColumns: List<BuiltinColumn>
+  builtinColumns: List<BuiltinColumn>,
+  // The i18n key of the dialog header title
+  titleKey: String
 ) {
 
   internal val escCloseEnabled = SimpleBooleanProperty(true)
@@ -101,7 +103,9 @@ class ColumnManager(
     listItemConverter = { ShowHideListItem( {it.title}, {it.isEnabledProperty.value}, {it.isEnabledProperty.set(!it.isEnabledProperty.value)}) },
     dialogModel = dialogModel,
     editor = customPropertyEditor,
-    localizer = ourEditorLocalizer
+    localizer = MappingLocalizer(mapOf("title" to { RootLocalizer.create(titleKey) })) { key ->
+      ourEditorLocalizer.formatTextOrNull(key)?.let { ourEditorLocalizer.create(key) }
+    }
   )
 
   internal fun onApply() {
@@ -334,7 +338,7 @@ fun showResourceColumnManager(
 ) {
   showColumnManager(
     columnList, customColumnsManager, undoManager, projectDatabase, hasCalculatedProperties = false,
-    builtinColumns = ResourceDefaultColumn.entries
+    builtinColumns = ResourceDefaultColumn.entries, titleKey = "resourceTable.columnManager.title"
   )
 }
 
@@ -344,7 +348,7 @@ fun showTaskColumnManager(
 ) {
   showColumnManager(
     columnList, customColumnsManager, undoManager, projectDatabase, hasCalculatedProperties = true,
-    builtinColumns = TaskDefaultColumn.entries
+    builtinColumns = TaskDefaultColumn.entries, titleKey = "taskTable.columnManager.title"
   )
 }
 
@@ -353,12 +357,13 @@ private fun showColumnManager(
   undoManager: GPUndoManager,
   projectDatabase: ProjectDatabase,
   hasCalculatedProperties: Boolean = true,
-  builtinColumns: List<BuiltinColumn>
+  builtinColumns: List<BuiltinColumn>,
+  titleKey: String
 ) {
   dialog(title = RootLocalizer.formatText("customColumns"), id = "customColumns") { dlg ->
     val expressionCompletion = ExpressionAutoCompletion(customColumnsManager)
     val columnManager = ColumnManager(
-      columnList, customColumnsManager, CalculationMethodValidator(projectDatabase), expressionCompletion::complete, ApplyExecutorType.DIRECT, hasCalculatedProperties, builtinColumns
+      columnList, customColumnsManager, CalculationMethodValidator(projectDatabase), expressionCompletion::complete, ApplyExecutorType.DIRECT, hasCalculatedProperties, builtinColumns, titleKey
     )
     columnManager.escCloseEnabled.addListener { _, _, newValue -> dlg.setEscCloseEnabled(newValue) }
     columnManager.dialogPane.build(dlg)
