@@ -18,36 +18,31 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 */
 package net.sourceforge.ganttproject.gui.options
 
+import biz.ganttproject.app.FXThread
 import biz.ganttproject.app.RootLocalizer
+import biz.ganttproject.app.triggeredBy
+import biz.ganttproject.createButton
 import biz.ganttproject.app.properties
 import biz.ganttproject.core.calendar.AlwaysWorkingTimeCalendarImpl
 import biz.ganttproject.core.calendar.CalendarEvent
 import biz.ganttproject.core.calendar.GPCalendar
 import biz.ganttproject.core.calendar.WeekendCalendarImpl
-import biz.ganttproject.core.option.ObservableChoice
-import biz.ganttproject.core.option.ObservableDate
-import biz.ganttproject.core.option.ObservableEnum
-import biz.ganttproject.core.option.ObservableProperty
-import biz.ganttproject.core.option.ObservableString
+import biz.ganttproject.core.option.*
+import biz.ganttproject.lib.fx.vbox
 import javafx.application.Platform
 import javafx.collections.FXCollections
 import javafx.geometry.Insets
 import javafx.scene.Node
-import javafx.scene.control.Button
-import javafx.scene.control.Label
-import javafx.scene.control.ListView
-import javafx.scene.control.TextField
+import javafx.scene.control.*
 import javafx.scene.control.cell.TextFieldListCell
 import javafx.scene.input.KeyEvent
-import javafx.scene.layout.BorderPane
 import javafx.scene.layout.FlowPane
 import javafx.scene.layout.HBox
-import javafx.scene.layout.VBox
-import javafx.scene.control.CheckBox
-import javafx.scene.control.Tooltip
+import javafx.scene.layout.StackPane
 import javafx.util.StringConverter
 import net.sourceforge.ganttproject.GPLogger
 import net.sourceforge.ganttproject.IGanttProject
+import net.sourceforge.ganttproject.action.GPAction
 import net.sourceforge.ganttproject.calendar.CalendarEditorFx
 import net.sourceforge.ganttproject.calendar.GPCalendarProvider
 import net.sourceforge.ganttproject.gui.UIFacade
@@ -60,8 +55,7 @@ import net.sourceforge.ganttproject.util.BrowserControl
 import java.text.MessageFormat
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Calendar
-import java.util.Date
+import java.util.*
 import javax.swing.SwingUtilities
 
 class ProjectBasicOptionPageFx(private val project: IGanttProject) {
@@ -112,7 +106,7 @@ class ProjectRolesOptionPageFx(private val project: IGanttProject) {
   // Text typed on the selected placeholder row before its editor opened.
   private var pendingEditText: String? = null
 
-  private val rolesList = ListView(roleItems).apply {
+  private val rolesList: ListView<RoleDraft> = ListView(roleItems).apply {
     isEditable = true
     setCellFactory { RoleNameCell() }
     setOnEditCommit { evt ->
@@ -129,6 +123,8 @@ class ProjectRolesOptionPageFx(private val project: IGanttProject) {
         }
       } else {
         roleItems[evt.index] = evt.newValue
+        // Replacing the item resets the selection and the focused row, so we restore them.
+        selectionModel.clearAndSelect(evt.index)
       }
     }
     // Typing on the selected placeholder row starts editing it with the typed text.
@@ -139,6 +135,13 @@ class ProjectRolesOptionPageFx(private val project: IGanttProject) {
         && ch.isNotEmpty() && !ch[0].isISOControl() && !evt.isShortcutDown) {
         pendingEditText = ch
         edit(index)
+        evt.consume()
+      }
+    }
+    // The keyboard shortcut of the generic "delete" action (Delete key) deletes the selected role.
+    addEventHandler(KeyEvent.KEY_PRESSED) { evt ->
+      if (editingIndex < 0 && GPAction.getAllKeyStrokes("artefact.delete").any { evt.triggeredBy(it) }) {
+        deleteAction.actionPerformed(null)
         evt.consume()
       }
     }
@@ -157,7 +160,7 @@ class ProjectRolesOptionPageFx(private val project: IGanttProject) {
       converter = object : StringConverter<RoleDraft>() {
         override fun toString(value: RoleDraft?): String = when {
           value == null -> ""
-          value.isPlaceholder -> RootLocalizer.formatText("optionPage.project.roles.placeholder")
+          value.isPlaceholder -> RootLocalizer.formatText("optionPage.project.roles.undefinedValueLabel")
           else -> value.name
         }
         override fun fromString(text: String?): RoleDraft {
@@ -191,9 +194,33 @@ class ProjectRolesOptionPageFx(private val project: IGanttProject) {
       }
     }
 
+    override fun commitEdit(newValue: RoleDraft?) {
+      val restoreFocus = isEditorFocused()
+      val list = listView
+      super.commitEdit(newValue)
+      if (restoreFocus) restoreListFocus(list)
+    }
+
     override fun cancelEdit() {
+      val restoreFocus = isEditorFocused()
+      val list = listView
       super.cancelEdit()
       updatePlaceholderStyle()
+      if (restoreFocus) restoreListFocus(list)
+    }
+
+    // The editor is focused when the edit ends with Enter or Esc. If it ends because the user clicked
+    // somewhere else, we don't steal the focus back.
+    private fun isEditorFocused() = (graphic as? TextField)?.isFocused == true
+
+    // When the editor is removed from the scene, the keyboard focus gets lost, so we return it to the list.
+    // Deferred, so that it runs after the edit commit handler has updated the items and the selection.
+    private fun restoreListFocus(list: ListView<RoleDraft>?) {
+      list ?: return
+      Platform.runLater {
+        list.requestFocus()
+        list.selectionModel.selectedIndex.takeIf { it >= 0 }?.let(list.focusModel::focus)
+      }
     }
 
     private fun updatePlaceholderStyle() {
@@ -203,31 +230,61 @@ class ProjectRolesOptionPageFx(private val project: IGanttProject) {
     }
   }
 
-  val node: Node = properties {
-    custom(BorderPane().apply {
-      top = VBox(5.0,
-        Label(RootLocalizer.formatText("resourceRole")),
-        Label(RootLocalizer.formatText("settingsRoles")).apply { isWrapText = true })
-      center = rolesList
-      val add = Button(RootLocalizer.formatText("add")).apply {
-        setOnAction {
-          val index = roleItems.lastIndex
-          rolesList.selectionModel.clearAndSelect(index)
-          rolesList.scrollTo(index)
-          // Make sure that the cell for the placeholder row exists before we start editing it.
-          rolesList.layout()
-          rolesList.edit(index)
-        }
-      }
-      val delete = Button(RootLocalizer.formatText("delete")).apply {
-        setOnAction {
-          rolesList.selectionModel.selectedItem?.takeIf { !it.isPlaceholder }?.let(roleItems::remove)
-        }
-      }
-      bottom = HBox(6.0, add, delete).apply { padding = Insets(6.0, 0.0, 0.0, 0.0) }
-      padding = Insets(6.0)
-    })
+  private val addAction = GPAction.create("add") {
+    FXThread.runLater {
+      val index = roleItems.lastIndex
+      rolesList.selectionModel.clearAndSelect(index)
+      rolesList.scrollTo(index)
+      // Make sure that the cell for the placeholder row exists before we start editing it.
+      rolesList.layout()
+      rolesList.edit(index)
+    }
+  }.also {
+    it.putValue(GPAction.TEXT_DISPLAY, ContentDisplay.TEXT_ONLY)
   }
+
+  private val deleteAction = GPAction.create("delete") {
+    FXThread.runLater {
+      val index = rolesList.selectionModel.selectedIndex
+      if (roleItems.getOrNull(index)?.isPlaceholder == false) {
+        roleItems.removeAt(index)
+        // The row that took the place of the deleted one gets selected. The placeholder row is always
+        // the last one, so this index is valid.
+        rolesList.selectionModel.clearAndSelect(index)
+      }
+      // Clicking the button moves the keyboard focus to it, so we return it to the list.
+      rolesList.requestFocus()
+    }
+  }.also {
+    it.putValue(GPAction.TEXT_DISPLAY, ContentDisplay.TEXT_ONLY)
+  }
+
+  init {
+    // Only a real role can be deleted: neither the placeholder row nor an empty selection.
+    // The Delete button follows the enabled state of the action.
+    val updateDeleteEnabled = {
+      deleteAction.isEnabled = rolesList.selectionModel.selectedItem?.isPlaceholder == false
+    }
+    rolesList.selectionModel.selectedItemProperty().addListener { _, _, _ -> updateDeleteEnabled() }
+    updateDeleteEnabled()
+  }
+
+  val node: Node = StackPane().apply {
+      styleClass.add("property-pane")
+      val add = createButton(addAction, onlyIcon = false).also {
+        it.styleClass.add("btn-regular")
+      }
+      val delete = createButton(deleteAction).apply {
+        styleClass.add("btn-regular")
+      }
+      padding = Insets(6.0)
+      children.add(vbox {
+        addTitle("resourceRole")
+        add(rolesList)
+        add(HBox(6.0, add, delete).apply { padding = Insets(6.0, 0.0, 0.0, 0.0) })
+      })
+    }
+
 
   fun commit() {
     val roleSet = project.roleManager.projectRoleSet
