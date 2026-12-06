@@ -385,7 +385,12 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
     }
   }
 
-  fun commit() {
+  /**
+   * Reads the edited values and applies them to the project. The changes are applied in the Runnable passed to
+   * [applyChanges], which by default runs it on the Swing thread.
+   */
+  @JvmOverloads
+  fun commit(applyChanges: (Runnable) -> Unit = SwingUtilities::invokeLater) {
     val taskManager = project.taskManager
     val activeCalendar = project.activeCalendar
     val selected = calendarOption.value
@@ -402,7 +407,7 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
     val originalStart = taskManager.projectStart
 
     if (!calendarChanged && !dateChanged) return
-    SwingUtilities.invokeLater {
+    applyChanges(Runnable {
       if (calendarChanged) {
         for (day in 1..7) activeCalendar.setWeekDayType(day, calendar.getWeekDayType(day))
         activeCalendar.setBaseCalendarID(baseCalendarId)
@@ -428,7 +433,7 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
           uiFacade.showErrorDialog(e)
         }
       }
-    }
+    })
   }
 
   private fun initialCalendarSelection(): GPCalendar {

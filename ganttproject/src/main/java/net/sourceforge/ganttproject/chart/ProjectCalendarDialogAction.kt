@@ -1,5 +1,5 @@
 /*
-Copyright 2014 BarD Software s.r.o
+Copyright 2014-2026 BarD Software s.r.o
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -16,61 +16,54 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 */
-package net.sourceforge.ganttproject.chart;
+package net.sourceforge.ganttproject.chart
 
-import java.awt.BorderLayout;
-import java.awt.event.ActionEvent;
-
-import javax.swing.Action;
-import javax.swing.BorderFactory;
-import javax.swing.JPanel;
-
-import net.sourceforge.ganttproject.IGanttProject;
-import net.sourceforge.ganttproject.action.CancelAction;
-import net.sourceforge.ganttproject.action.GPAction;
-import net.sourceforge.ganttproject.action.OkAction;
-import net.sourceforge.ganttproject.gui.UIFacade;
-import net.sourceforge.ganttproject.gui.options.ProjectCalendarOptionPageProvider;
+import biz.ganttproject.app.RootLocalizer
+import biz.ganttproject.app.dialog
+import javafx.scene.control.ButtonType
+import net.sourceforge.ganttproject.IGanttProject
+import net.sourceforge.ganttproject.action.CancelAction
+import net.sourceforge.ganttproject.action.GPAction
+import net.sourceforge.ganttproject.gui.UIFacade
+import net.sourceforge.ganttproject.gui.options.ProjectCalendarOptionPageFx
+import java.awt.event.ActionEvent
+import javax.swing.SwingUtilities
 
 /**
- * This action shows a project calendar settings page.
+ * This action shows the project calendar settings page, the same one as in the project properties dialog.
  *
  * @author dbarashev (Dmitry Barashev)
  */
-public class ProjectCalendarDialogAction extends GPAction {
+class ProjectCalendarDialogAction(
+  private val project: IGanttProject,
+  private val uiFacade: UIFacade
+) : GPAction("editPublicHolidays") {
 
-  private final IGanttProject myProject;
-
-  private final UIFacade myUIFacade;
-
-  public ProjectCalendarDialogAction(IGanttProject project, UIFacade uiFacade) {
-    super("editPublicHolidays");
-    myProject = project;
-    myUIFacade = uiFacade;
-  }
-
-  @Override
-  public void actionPerformed(ActionEvent arg0) {
-    final ProjectCalendarOptionPageProvider configPage = new ProjectCalendarOptionPageProvider();
-    configPage.init(myProject, myUIFacade);
-    JPanel panel = new JPanel(new BorderLayout());
-    panel.add(configPage.buildPageComponent(), BorderLayout.CENTER);
-    panel.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-    myUIFacade.createDialog(panel, new Action[] { new OkAction() {
-      @Override
-      public void actionPerformed(ActionEvent e) {
-        myUIFacade.getUndoManager().undoableEdit(getLocalizedDescription(), new Runnable() {
-          @Override
-          public void run() {
-            onCalendarEditCommited(configPage);
+  override fun actionPerformed(e: ActionEvent?) {
+    val title = localizedDescription
+    dialog(title = title, id = "project.calendar") { dlg ->
+      val page = ProjectCalendarOptionPageFx(project, uiFacade)
+      dlg.addStyleClass("dlg-project-calendar")
+      dlg.addStyleSheet(
+        "/biz/ganttproject/app/Dialog.css",
+        "/biz/ganttproject/app/Util.css",
+        "/biz/ganttproject/settings/SettingsDialog.css"
+      )
+      dlg.setContent(page.node)
+      dlg.setupButton(ButtonType.APPLY) { btn ->
+        btn.text = RootLocalizer.formatText("apply")
+        btn.styleClass.add("btn-attention")
+        btn.setOnAction {
+          page.commit { changes ->
+            SwingUtilities.invokeLater {
+              uiFacade.undoManager.undoableEdit(title, changes)
+              uiFacade.activeChart.reset()
+            }
           }
-        });
+          dlg.hide()
+        }
       }
-    }, CancelAction.EMPTY }, getLocalizedDescription(), null).show();
-  }
-
-  private void onCalendarEditCommited(ProjectCalendarOptionPageProvider configPage) {
-    configPage.commit();
-    myUIFacade.getActiveChart().reset();
+      dlg.setupButton(CancelAction.create("cancel") {})
+    }
   }
 }

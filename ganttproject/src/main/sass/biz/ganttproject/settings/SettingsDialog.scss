@@ -74,3 +74,8 @@
 }
 //.column-item-cell.settings-item-header {
 //}
+
+// The project calendar page shown in a standalone dialog from the chart context menu.
+.dlg-project-calendar .content-pane .property-pane {
+  -fx-padding: 20 20 20 20;
+}
