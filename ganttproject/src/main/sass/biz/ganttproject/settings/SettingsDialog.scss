@@ -17,7 +17,8 @@
  * along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
  */
 @import "../app/theme";
-@import "../app/textfields.scss";
+@import "../app/textfields";
+@import "../app/TabPane";
 
 .dlg-list-view-editor.dlg-settings {
   .content-pane {
@@ -26,9 +27,11 @@
       -fx-border-width: 0;
       -fx-padding: 2ex 0 2ex 0;
     }
+
     .column-item-cell {
       -fx-background-color: transparent;
       -fx-padding: 10;
+
       &.settings-item-header {
         -fx-font-weight: bold;
         -fx-font-size: 120%;
@@ -38,16 +41,19 @@
         -fx-background-insets: 1ex 0 0 0;
         -fx-border-insets: 10 0 5 10;
       }
+
       &.settings-item-page {
         -fx-fill: $gp-dark-gray;
         -fx-text-fill: $gp-dark-gray;
         -fx-border-color: transparent;
         -fx-border-width: 0 0 0 2;
+
         &:hover {
           -fx-cursor: hand;
           -fx-fill: $gp-medium-gray;
           -fx-background-color: whitesmoke;
         }
+
         &:selected {
           -fx-border-color: transparent;
           -fx-background-color: $gp-orange;
@@ -55,10 +61,12 @@
         }
 
       }
+
       &.settings-item-page {
         -fx-background-color: transparent;
       }
     }
+
     .column-item-cell-empty {
       -fx-background-color: transparent;
     }
@@ -68,6 +76,12 @@
 
       .weblink {
         @include textfield-with-button($gp-light-gray, $gp-dark-gray);
+      }
+    }
+
+    .tab-pane {
+      .tab-header-area {
+        -fx-background-color: transparent;
       }
     }
   }

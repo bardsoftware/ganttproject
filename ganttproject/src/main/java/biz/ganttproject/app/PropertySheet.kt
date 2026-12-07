@@ -135,7 +135,7 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
   override fun date(property: ObservableDate, options: (DateDisplayOptions.()->Unit)?) {
     rowBuilders.add(run {
       val optionValues = options?.let { DateDisplayOptions(createDateConverter()).apply(it) } ?: DateDisplayOptions(createDateConverter())
-      createOptionItem(property, createDateOptionEditor(property, optionValues))
+      createOptionItem(property, createDateOptionEditor(property, optionValues), optionValues)
     })
   }
 

@@ -357,19 +357,21 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
   }
 
   val node: Node = properties {
-    label(RootLocalizer.formatText("chooseWeekend"))
+    title("chooseWeekend")
     custom(createWeekendPane())
+    skip(2)
     dropdown(weekendScheduling) {
-      labelText = RootLocalizer.formatText("project.weekendScheduling.label")
-      value2string = { RootLocalizer.formatText("project.weekendScheduling.${it.name.lowercase()}") }
+      labelText = RootLocalizer.formatText("option.project.weekendScheduling.label")
+      value2string = { RootLocalizer.formatText("optionValue.project.weekendScheduling.${it.name.lowercase()}.label") }
     }
     dropdown(calendarOption) {
-      labelText = RootLocalizer.formatText("project.calendar.label")
+      labelText = RootLocalizer.formatText("option.project.calendar.label")
     }
     label(basedOnText)
     custom(calendarEditor)
+    skip(2)
     title("project.calendar.move.title")
-    date(startDate) { labelText = RootLocalizer.formatText("project.startDate.label") }
+    date(startDate) { labelText = RootLocalizer.formatText("option.project.startDate.label") }
     label(moveDurationText)
     radioGroup(moveStrategy) {
       labelText = " "
@@ -400,9 +402,12 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
       calendar.onlyShowWeekends != activeCalendar.onlyShowWeekends || activeCalendar.baseCalendarID != baseCalendarId ||
       !sameEvents(activeCalendar.publicHolidays, holidayEvents)
 
-    val newStart = startDate.value?.toDate() ?: return
-    val dateChanged = startDate.value != taskManager.projectStart.toLocalDate()
-    val moveDuration = taskManager.createLength(project.timeUnitStack.defaultTimeUnit, taskManager.projectStart, newStart)
+    // An empty or invalid start date only cancels moving the tasks; calendar changes are still applied.
+    val newStart = startDate.value?.toDate()
+    val dateChanged = newStart != null && startDate.value != taskManager.projectStart.toLocalDate()
+    val moveDuration = newStart?.let {
+      taskManager.createLength(project.timeUnitStack.defaultTimeUnit, taskManager.projectStart, it)
+    }
     val moveAllTasks = moveStrategy.value == MoveStrategy.ALL_TASKS
     val originalStart = taskManager.projectStart
 
@@ -420,7 +425,7 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
           GPLogger.log(e)
         }
       }
-      if (dateChanged) {
+      if (dateChanged && moveDuration != null) {
         try {
           val scope = if (moveAllTasks) listOf(taskManager.rootTask) else taskManager.tasks.filter { task ->
             task.start.time == originalStart && !taskManager.taskHierarchy.hasNestedTasks(task)
@@ -457,7 +462,9 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
   private fun onBaseCalendarSelected(selected: GPCalendar) {
     if (selected === customCalendar) {
       calendar.setBaseCalendarID(customCalendar.baseCalendarID)
-      calendarEditor.setEvents(customCalendar.publicHolidays)
+      // When the editor itself switched us to Custom, it already shows these events, and resetting its list
+      // from inside the list's own change notification would break the table.
+      if (!isSwitchingToCustomFromEditor) calendarEditor.setEvents(customCalendar.publicHolidays)
       updateBasedOnText()
     } else {
       calendar.setBaseCalendarID(selected.id)
@@ -466,13 +473,22 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
     }
   }
 
+  private var isSwitchingToCustomFromEditor = false
+
   private fun onHolidayEventsChanged() {
     val selected = calendarOption.value
     if (selected !== customCalendar) customCalendar.baseCalendarID = selected.id
     customCalendar.setPublicHolidays(calendarEditor.events)
     calendar.setBaseCalendarID(customCalendar.baseCalendarID)
     calendar.setPublicHolidays(calendarEditor.events)
-    if (selected !== customCalendar) calendarOption.value = customCalendar
+    if (selected !== customCalendar) {
+      isSwitchingToCustomFromEditor = true
+      try {
+        calendarOption.value = customCalendar
+      } finally {
+        isSwitchingToCustomFromEditor = false
+      }
+    }
     updateBasedOnText()
   }
 

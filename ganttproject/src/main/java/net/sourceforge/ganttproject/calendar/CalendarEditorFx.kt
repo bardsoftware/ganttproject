@@ -19,18 +19,20 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 package net.sourceforge.ganttproject.calendar
 
 import biz.ganttproject.app.DialogController
+import biz.ganttproject.app.FXThread
 import biz.ganttproject.app.FrameStyle
 import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.dialog
 import biz.ganttproject.core.calendar.CalendarEvent
+import biz.ganttproject.createButton
 import javafx.beans.property.ReadOnlyObjectWrapper
 import javafx.collections.FXCollections
 import javafx.collections.ListChangeListener
 import javafx.collections.ObservableList
 import javafx.geometry.Insets
-import javafx.scene.control.Button
 import javafx.scene.control.ButtonType
 import javafx.scene.control.ColorPicker
+import javafx.scene.control.ContentDisplay
 import javafx.scene.control.SelectionMode
 import javafx.scene.control.Tab
 import javafx.scene.control.TabPane
@@ -43,6 +45,7 @@ import javafx.scene.layout.BorderPane
 import javafx.scene.layout.HBox
 import javafx.scene.paint.Color as FxColor
 import javafx.util.StringConverter
+import net.sourceforge.ganttproject.action.GPAction
 import net.sourceforge.ganttproject.language.GanttLanguage
 import java.awt.Color as AwtColor
 import java.text.ParseException
@@ -58,6 +61,7 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
 
   init {
     stylesheets.addAll("/biz/ganttproject/app/tables.css", "/biz/ganttproject/app/buttons.css")
+    minHeight = 250.0
     oneOffEvents.addListener(ListChangeListener { if (!isUpdatingEvents) onChange() })
     recurringEvents.addListener(ListChangeListener { if (!isUpdatingEvents) onChange() })
     tabs.addAll(
@@ -88,12 +92,17 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
       minHeight = 150.0
       columns.addAll(dateColumn(recurring), summaryColumn(), typeColumn(), colorColumn())
     }
-    val add = Button(RootLocalizer.formatText("add")).apply {
-      setOnAction { showDatePicker(recurring, events) }
-    }
-    val delete = Button(RootLocalizer.formatText("delete")).apply {
-      setOnAction { events.removeAll(table.selectionModel.selectedItems.toList()) }
-    }
+    // GPAction handlers run on the Swing thread, so we switch back to the FX thread.
+    val addAction = GPAction.create("add") {
+      FXThread.runLater { showDatePicker(recurring, events) }
+    }.also { it.putValue(GPAction.TEXT_DISPLAY, ContentDisplay.TEXT_ONLY) }
+
+    val deleteAction = GPAction.create("delete") {
+      FXThread.runLater { events.removeAll(table.selectionModel.selectedItems.toList()) }
+    }.also { it.putValue(GPAction.TEXT_DISPLAY, ContentDisplay.TEXT_ONLY) }
+
+    val add = createButton(addAction, onlyIcon = false).apply { styleClass.add("btn-regular") }
+    val delete = createButton(deleteAction, onlyIcon = false).apply { styleClass.add("btn-regular") }
     val actions = HBox(6.0, add, delete).apply { padding = Insets(5.0, 0.0, 0.0, 0.0) }
     val content = BorderPane(table).apply { bottom = actions; padding = Insets(5.0) }
     return Tab(RootLocalizer.formatText(titleKey), content).apply { isClosable = false }
@@ -145,11 +154,13 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
       setCellFactory {
         object : TableCell<CalendarEvent, AwtColor?>() {
           private val picker = ColorPicker()
+          // ColorPicker fires onAction on programmatic value changes too, so we ignore the ones made in updateItem.
+          private var isUpdatingPicker = false
 
           init {
             picker.maxWidth = Double.MAX_VALUE
             picker.setOnAction {
-              if (index >= 0 && index < tableView.items.size) {
+              if (!isUpdatingPicker && index >= 0 && index < tableView.items.size) {
                 val old = tableView.items[index]
                 tableView.items[index] = old.withColor(picker.value.toAwtColor())
               }
@@ -158,7 +169,15 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
 
           override fun updateItem(item: AwtColor?, empty: Boolean) {
             super.updateItem(item, empty)
-            graphic = if (empty) null else picker.also { it.value = item?.toFxColor() ?: FxColor.GRAY }
+            graphic = if (empty) null else picker.also {
+              isUpdatingPicker = true
+              try {
+                // A null colour is only displayed as gray; it stays null until the user picks a colour.
+                it.value = item?.toFxColor() ?: FxColor.GRAY
+              } finally {
+                isUpdatingPicker = false
+              }
+            }
           }
         }
       }
