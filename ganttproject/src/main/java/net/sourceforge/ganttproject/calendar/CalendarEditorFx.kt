@@ -19,20 +19,18 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 package net.sourceforge.ganttproject.calendar
 
 import biz.ganttproject.app.DialogController
-import biz.ganttproject.app.FXThread
 import biz.ganttproject.app.FrameStyle
 import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.dialog
 import biz.ganttproject.core.calendar.CalendarEvent
-import biz.ganttproject.createButton
 import javafx.beans.property.ReadOnlyObjectWrapper
 import javafx.collections.FXCollections
 import javafx.collections.ListChangeListener
 import javafx.collections.ObservableList
 import javafx.geometry.Insets
+import javafx.geometry.Side
 import javafx.scene.control.ButtonType
 import javafx.scene.control.ColorPicker
-import javafx.scene.control.ContentDisplay
 import javafx.scene.control.SelectionMode
 import javafx.scene.control.Tab
 import javafx.scene.control.TabPane
@@ -41,12 +39,12 @@ import javafx.scene.control.TableColumn
 import javafx.scene.control.TableView
 import javafx.scene.control.cell.ComboBoxTableCell
 import javafx.scene.control.cell.TextFieldTableCell
-import javafx.scene.layout.BorderPane
-import javafx.scene.layout.HBox
 import javafx.scene.paint.Color as FxColor
 import javafx.util.StringConverter
-import net.sourceforge.ganttproject.action.GPAction
+import net.sourceforge.ganttproject.gui.AbstractTableAndActionsComponentFx
+import net.sourceforge.ganttproject.gui.TableView2TableActionsModel
 import net.sourceforge.ganttproject.language.GanttLanguage
+import org.controlsfx.control.tableview2.TableView2
 import java.awt.Color as AwtColor
 import java.text.ParseException
 import java.time.LocalDate
@@ -84,7 +82,7 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
   }
 
   private fun createTab(titleKey: String, recurring: Boolean, events: ObservableList<CalendarEvent>): Tab {
-    val table = TableView<CalendarEvent>(events).apply {
+    val table = TableView2<CalendarEvent>(events).apply {
       isEditable = true
       selectionModel.selectionMode = SelectionMode.MULTIPLE
       columnResizePolicy = TableView.CONSTRAINED_RESIZE_POLICY
@@ -92,19 +90,23 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
       minHeight = 150.0
       columns.addAll(dateColumn(recurring), summaryColumn(), typeColumn(), colorColumn())
     }
-    // GPAction handlers run on the Swing thread, so we switch back to the FX thread.
-    val addAction = GPAction.create("add") {
-      FXThread.runLater { showDatePicker(recurring, events) }
-    }.also { it.putValue(GPAction.TEXT_DISPLAY, ContentDisplay.TEXT_ONLY) }
+    val model = object : TableView2TableActionsModel<CalendarEvent>(table) {
+      override fun delete(indices: IntArray) {
+        indices.sortedDescending().forEach { if (it in events.indices) events.removeAt(it) }
+      }
 
-    val deleteAction = GPAction.create("delete") {
-      FXThread.runLater { events.removeAll(table.selectionModel.selectedItems.toList()) }
-    }.also { it.putValue(GPAction.TEXT_DISPLAY, ContentDisplay.TEXT_ONLY) }
+      override fun onAdd() = showDatePicker(recurring, events)
 
-    val add = createButton(addAction, onlyIcon = false).apply { styleClass.add("btn-regular") }
-    val delete = createButton(deleteAction, onlyIcon = false).apply { styleClass.add("btn-regular") }
-    val actions = HBox(6.0, add, delete).apply { padding = Insets(5.0, 0.0, 0.0, 0.0) }
-    val content = BorderPane(table).apply { bottom = actions; padding = Insets(5.0) }
+      // The table is bound to the observable list of events, so it refreshes itself.
+      override fun refreshTable() {}
+
+      // The component disables "Delete" when the last row is selected, assuming it is a placeholder row for adding
+      // new items. This table has no such row, hence we report one more item than there is.
+      override val itemCount: Int get() = events.size + 1
+    }
+    val content = AbstractTableAndActionsComponentFx(table, model).createDefaultLayout(Side.BOTTOM).apply {
+      padding = Insets(5.0)
+    }
     return Tab(RootLocalizer.formatText(titleKey), content).apply { isClosable = false }
   }
 

@@ -23,6 +23,7 @@ import biz.ganttproject.createButton
 import biz.ganttproject.lib.fx.vbox
 import javafx.collections.ListChangeListener
 import javafx.collections.ObservableList
+import javafx.geometry.Side
 import javafx.scene.control.ContentDisplay
 import javafx.scene.layout.BorderPane
 import javafx.scene.layout.HBox
@@ -181,14 +182,23 @@ class AbstractTableAndActionsComponentFx<T>(
   }
 
   /**
-   * Creates a default layout with actions at the top and the table in the center.
+   * Creates a default layout with the table in the center and the actions above or below it.
+   *
+   * @param actionsPosition where to place the actions: Side.TOP (default) or Side.BOTTOM.
    */
-  fun createDefaultLayout(): Region {
+  fun createDefaultLayout(actionsPosition: Side = Side.TOP): Region {
     return BorderPane().apply {
-      top = vbox {
-        add(getActionsComponent())
-        add(HBox().also { it.styleClass.add("medskip") })
-        center = tableRegion
+      center = tableRegion
+      when (actionsPosition) {
+        Side.BOTTOM -> bottom = vbox {
+          add(HBox().also { it.styleClass.add("medskip") })
+          add(getActionsComponent())
+        }
+        Side.TOP -> top = vbox {
+          add(getActionsComponent())
+          add(HBox().also { it.styleClass.add("medskip") })
+        }
+        else -> error("Unsupported actions position: $actionsPosition")
       }
     }
   }
