@@ -32,6 +32,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import net.sourceforge.ganttproject.task.createEffort
+import net.sourceforge.ganttproject.task.toDays
 import java.io.ByteArrayOutputStream
 import java.math.BigDecimal
 import java.text.DateFormat
@@ -54,15 +56,13 @@ class EffortDrivenDurationTest {
     project = GanttProjectImpl()
   }
 
-  private fun resource(name: String, hoursPerDay: String?): HumanResource =
-    project.humanResourceManager.create(name, project.humanResourceManager.resources.size).also {
-      it.hoursPerDay = hoursPerDay?.let(::BigDecimal)
-    }
+  private fun resource(name: String): HumanResource =
+    project.humanResourceManager.create(name, project.humanResourceManager.resources.size)
 
   private fun task(effort: String? = null, effortDriven: Boolean = true): Task =
     project.taskManager.newTaskBuilder().withName("t").build().also { task ->
       task.createMutator().also {
-        it.setEffort(effort?.let(::BigDecimal))
+        it.setEffort(effort?.let { days -> createEffort(BigDecimal(days)) })
         it.setEffortDriven(effortDriven)
         it.commit()
       }
@@ -75,59 +75,58 @@ class EffortDrivenDurationTest {
   private fun Task.days() = duration.length
 
   @Test
-  fun `duration is effort divided by the hours of one resource, rounded up`() {
-    val task = task("20")
-    task.assign(resource("a", "4"), 100f)
+  fun `duration is effort divided by the load of one resource, rounded up`() {
+    val task = task("5")
+    task.assign(resource("a"), 100f)
     assertEquals(5, task.days())
 
-    task.createMutator().also { it.setEffort(BigDecimal("21")); it.commit() }
+    task.createMutator().also { it.setEffort(createEffort(BigDecimal("6"))); it.commit() }
     assertEquals(6, task.days())
+
+    task.assignmentCollection.getAssignment(task.assignments.single().resource).load = 40f
+    // 6 / 0.4 = 15 days, 5 / 0.4 = 12.5 days
+    assertEquals(15, task.days())
+    task.createMutator().also { it.setEffort(createEffort(BigDecimal("5"))); it.commit() }
+    assertEquals(13, task.days())
   }
 
   @Test
-  fun `hours of several resources are added up weighted by load`() {
-    val task = task("25")
-    task.assign(resource("a", "8"), 100f)
-    task.assign(resource("b", "4"), 50f)
-    // 8 + 4 * 0.5 = 10 hours a day, 2.5 days
-    assertEquals(3, task.days())
-  }
-
-  @Test
-  fun `a resource without hours per day counts as 8`() {
-    val task = task("24")
-    task.assign(resource("a", null), 100f)
+  fun `loads of several resources are added up`() {
+    val task = task("5")
+    task.assign(resource("a"), 100f)
+    task.assign(resource("b"), 100f)
+    // 1 + 1 = 2 days of effort a day, 2.5 days
     assertEquals(3, task.days())
   }
 
   @Test
   fun `a load which is not a binary fraction does not push the result over a whole number`() {
-    val task = task("33.3")
-    task.assign(resource("a", "10"), 33.3f)
-    // 10 * 33.3 / 100 = 3.33 hours a day, exactly 10 days
-    assertEquals(10, task.days())
+    val task = task("333")
+    task.assign(resource("a"), 33.3f)
+    // 333 / 0.333, exactly 1000 days
+    assertEquals(1000, task.days())
   }
 
   @Test
   fun `without the flag the duration stays as it is`() {
-    val task = task("20", effortDriven = false)
-    task.assign(resource("a", "4"), 100f)
+    val task = task("5", effortDriven = false)
+    task.assign(resource("a"), 100f)
     assertEquals(1, task.days())
   }
 
   @Test
   fun `turning the flag on derives the duration`() {
-    val task = task("20", effortDriven = false)
-    task.assign(resource("a", "4"), 100f)
+    val task = task("5", effortDriven = false)
+    task.assign(resource("a"), 100f)
     task.createMutator().also { it.setEffortDriven(true); it.commit() }
     assertEquals(5, task.days())
   }
 
   @Test
   fun `adding and removing an assignment follows`() {
-    val task = task("40")
-    val a = resource("a", "4")
-    val b = resource("b", "4")
+    val task = task("10")
+    val a = resource("a")
+    val b = resource("b")
     task.assign(a, 100f)
     assertEquals(10, task.days())
     task.assign(b, 100f)
@@ -138,9 +137,9 @@ class EffortDrivenDurationTest {
 
   @Test
   fun `deleting the assignment from the resource side, as the resource table does, follows`() {
-    val task = task("40")
-    val a = resource("a", "4")
-    val b = resource("b", "4")
+    val task = task("10")
+    val a = resource("a")
+    val b = resource("b")
     task.assign(a, 100f)
     task.assign(b, 100f)
     assertEquals(5, task.days())
@@ -152,8 +151,8 @@ class EffortDrivenDurationTest {
 
   @Test
   fun `changing the load of an assignment follows`() {
-    val task = task("40")
-    val a = resource("a", "8")
+    val task = task("5")
+    val a = resource("a")
     task.assign(a, 100f)
     assertEquals(5, task.days())
     task.assignmentCollection.getAssignment(a).load = 50f
@@ -161,20 +160,10 @@ class EffortDrivenDurationTest {
   }
 
   @Test
-  fun `changing hours per day of an assigned resource follows`() {
-    val task = task("20")
-    val a = resource("a", "2")
-    task.assign(a, 100f)
-    assertEquals(10, task.days())
-    a.hoursPerDay = BigDecimal("4")
-    assertEquals(5, task.days())
-  }
-
-  @Test
   fun `deleting an assigned resource follows`() {
-    val task = task("40")
-    val a = resource("a", "4")
-    val b = resource("b", "4")
+    val task = task("10")
+    val a = resource("a")
+    val b = resource("b")
     task.assign(a, 100f)
     task.assign(b, 100f)
     assertEquals(5, task.days())
@@ -184,16 +173,14 @@ class EffortDrivenDurationTest {
 
   @Test
   fun `a task without assignments keeps its duration`() {
-    val task = task("20")
+    val task = task("5")
     assertEquals(1, task.days())
   }
 
   @Test
-  fun `no hours available keeps the duration`() {
-    val task = task("20")
-    task.assign(resource("zero hours", "0"), 100f)
-    assertEquals(1, task.days())
-    task.assign(resource("zero load", "8"), 0f)
+  fun `nothing available keeps the duration`() {
+    val task = task("5")
+    task.assign(resource("zero load"), 0f)
     assertEquals(1, task.days())
   }
 
@@ -201,7 +188,7 @@ class EffortDrivenDurationTest {
   fun `no effort or zero effort keeps the duration`() {
     val none = task(null)
     val zero = task("0")
-    val a = resource("a", "4")
+    val a = resource("a")
     none.assign(a, 100f)
     zero.assign(a, 100f)
     assertEquals(1, none.days())
@@ -221,10 +208,10 @@ class EffortDrivenDurationTest {
 
   @Test
   fun `a milestone keeps its duration`() {
-    val task = task("20")
+    val task = task("5")
     task.createMutator().also { it.setMilestone(true); it.commit() }
     val before = task.days()
-    val changes = scheduleChangesOf(task) { task.assign(resource("a", "4"), 100f) }
+    val changes = scheduleChangesOf(task) { task.assign(resource("a"), 100f) }
     assertEquals(0, changes, "the milestone must not be touched")
     assertEquals(before, task.days())
   }
@@ -234,23 +221,23 @@ class EffortDrivenDurationTest {
     val parent = task("100")
     val child = project.taskManager.newTaskBuilder().withName("c").withParent(parent).build()
     child.createMutator().also { it.setDuration(project.taskManager.createLength(3)); it.commit() }
-    val changes = scheduleChangesOf(parent) { parent.assign(resource("a", "1"), 100f) }
+    val changes = scheduleChangesOf(parent) { parent.assign(resource("a"), 100f) }
     assertEquals(0, changes, "the supertask must not be touched")
     assertEquals(3, parent.days())
   }
 
   @Test
   fun `a duration set by hand is replaced while the flag is on`() {
-    val task = task("20")
-    task.assign(resource("a", "4"), 100f)
+    val task = task("5")
+    task.assign(resource("a"), 100f)
     task.createMutator().also { it.setDuration(project.taskManager.createLength(9)); it.commit() }
     assertEquals(5, task.days())
   }
 
   @Test
   fun `a duration set by hand stays while the flag is off`() {
-    val task = task("20", effortDriven = false)
-    task.assign(resource("a", "4"), 100f)
+    val task = task("5", effortDriven = false)
+    task.assign(resource("a"), 100f)
     task.createMutator().also { it.setDuration(project.taskManager.createLength(9)); it.commit() }
     assertEquals(9, task.days())
   }
@@ -260,10 +247,10 @@ class EffortDrivenDurationTest {
     val loaded = XmlProjectImporter().import("""
       <project name="p">
         <tasks>
-          <task id="1" uid="u1" name="T" start="2026-11-09" duration="1" effort-hours="20" effort-driven="true"/>
+          <task id="1" uid="u1" name="T" start="2026-11-09" duration="1" effort="5" effort-driven="true"/>
         </tasks>
         <resources>
-          <resource id="0" name="R" function="Default:0" contacts="" phone="" hours-per-day="4"/>
+          <resource id="0" name="R" function="Default:0" contacts="" phone=""/>
         </resources>
         <allocations>
           <allocation task-id="1" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
@@ -276,8 +263,8 @@ class EffortDrivenDurationTest {
   fun `after a load with events off the algorithm derives the durations`() {
     project.taskManager.setEventsEnabled(false)
     project.humanResourceManager.setEventsEnabled(false)
-    val task = task("20")
-    task.assign(resource("a", "4"), 100f)
+    val task = task("5")
+    task.assign(resource("a"), 100f)
     assertEquals(1, task.days())
     project.taskManager.setEventsEnabled(true)
     project.humanResourceManager.setEventsEnabled(true)
@@ -288,15 +275,15 @@ class EffortDrivenDurationTest {
   @Test
   fun `the file saved before an edit holds the effort and the duration of that moment`() {
     // Undo restores the project from such a file, so effort and the duration derived from it have to be in it together.
-    val task = task("20")
-    task.assign(resource("a", "4"), 100f)
+    val task = task("5")
+    task.assign(resource("a"), 100f)
     val before = save()
 
-    task.createMutator().also { it.setEffort(BigDecimal("40")); it.commit() }
+    task.createMutator().also { it.setEffort(createEffort(BigDecimal("10"))); it.commit() }
     assertEquals(10, task.days())
 
     val restored = XmlProjectImporter().import(before).taskManager.getTask(task.taskID)
-    assertEquals(BigDecimal("20"), restored.effort)
+    assertEquals(BigDecimal("5"), restored.effort?.toDays())
     assertEquals(5, restored.days())
   }
 
@@ -311,11 +298,11 @@ class EffortDrivenDurationTest {
     val milestone = project.taskManager.newTaskBuilder().withName("m").build()
     milestone.createMutator().also {
       it.setMilestone(true)
-      it.setEffort(BigDecimal("20"))
+      it.setEffort(createEffort(BigDecimal("5")))
       it.setEffortDriven(true)
       it.commit()
     }
-    milestone.assign(resource("a", "4"), 100f)
+    milestone.assign(resource("a"), 100f)
     assertEquals(control.days(), milestone.days())
     assertEquals(milestone.start.time, milestone.end.time)
   }
@@ -330,8 +317,8 @@ class EffortDrivenDurationTest {
   @Test
   fun `moving the start of an effort driven task derives the duration from the new start`() {
     // Dragging the start of the bar sets only the start, which leaves the end where it was.
-    val task = task("20")
-    task.assign(resource("a", "4"), 100f)
+    val task = task("5")
+    task.assign(resource("a"), 100f)
     task.moveStartTo(9)
     val end = task.end.time
     task.moveStartTo(11)
@@ -341,8 +328,8 @@ class EffortDrivenDurationTest {
 
   @Test
   fun `moving the start of a task without the flag leaves the end where it was`() {
-    val task = task("20", effortDriven = false)
-    task.assign(resource("a", "4"), 100f)
+    val task = task("5", effortDriven = false)
+    task.assign(resource("a"), 100f)
     task.moveStartTo(9)
     task.createMutator().also { it.setDuration(project.taskManager.createLength(9)); it.commit() }
     val end = task.end.time
@@ -360,8 +347,8 @@ class EffortDrivenDurationTest {
 
   @Test
   fun `setting only the end of an effort driven task gives the derived duration and takes the end back`() {
-    val task = task("20")
-    task.assign(resource("a", "4"), 100f)
+    val task = task("5")
+    task.assign(resource("a"), 100f)
     val end = task.end.time
     task.setEndTo(27)
     assertEquals(5, task.days())
@@ -370,8 +357,8 @@ class EffortDrivenDurationTest {
 
   @Test
   fun `setting only the end of a task without the flag keeps the end`() {
-    val task = task("20", effortDriven = false)
-    task.assign(resource("a", "4"), 100f)
+    val task = task("5", effortDriven = false)
+    task.assign(resource("a"), 100f)
     val end = task.end.time
     task.setEndTo(27)
     assertEquals(false, end == task.end.time, "the end has to stay where it was set")
@@ -380,8 +367,8 @@ class EffortDrivenDurationTest {
 
   @Test
   fun `moving the start of an effort driven task moves the end along also when the derived duration is the stored one`() {
-    val task = task("20")
-    task.assign(resource("a", "4"), 100f)
+    val task = task("5")
+    task.assign(resource("a"), 100f)
     assertEquals(5, task.days())
     task.moveStartTo(9)
     assertEquals(5, task.days(), "the duration stays the derived one")
@@ -397,8 +384,8 @@ class EffortDrivenDurationTest {
     project.taskManager.newTaskBuilder().withName("p").withStartDate(CalendarFactory.createGanttCalendar(2026, 10, startDay).time)
       .withDuration(project.taskManager.createLength(days)).build()
 
-  private fun effortTask(startDay: Int): Task = task("20").also {
-    it.assign(resource("r${project.humanResourceManager.resources.size}", "4"), 100f)
+  private fun effortTask(startDay: Int): Task = task("5").also {
+    it.assign(resource("r${project.humanResourceManager.resources.size}"), 100f)
     it.moveStartTo(startDay)
   }
 

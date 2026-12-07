@@ -68,7 +68,7 @@ class ProxyDocumentEffortDrivenReadTest {
 
   @Test
   fun `reading a document replaces the stored duration of an effort driven task by the derived one`() {
-    // The stored duration (1) does not match the formula: 20 hours at 4 hours a day are 5 days.
+    // The stored duration (1) does not match the formula: 5 days of effort at a load of 100% are 5 days.
     read(projectXml(effortDriven = true))
     assertEquals(5, project.taskManager.getTask(1).duration.length)
   }
@@ -82,10 +82,10 @@ class ProxyDocumentEffortDrivenReadTest {
   private fun projectXml(effortDriven: Boolean) = """
     <project name="p">
       <tasks>
-        <task id="1" uid="u1" name="T" start="2026-11-09" duration="1" effort-hours="20" effort-driven="$effortDriven"/>
+        <task id="1" uid="u1" name="T" start="2026-11-09" duration="1" effort="5" effort-driven="$effortDriven"/>
       </tasks>
       <resources>
-        <resource id="0" name="R" function="Default:0" contacts="" phone="" hours-per-day="4"/>
+        <resource id="0" name="R" function="Default:0" contacts="" phone=""/>
       </resources>
       <allocations>
         <allocation task-id="1" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
