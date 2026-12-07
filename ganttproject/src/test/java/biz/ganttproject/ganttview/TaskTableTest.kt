@@ -18,8 +18,12 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 */
 package biz.ganttproject.ganttview
 
+import biz.ganttproject.core.model.task.TaskDefaultColumn
+import biz.ganttproject.customproperty.CustomColumnsManager
 import javafx.scene.control.TreeItem
 import net.sourceforge.ganttproject.TestSetupHelper
+import net.sourceforge.ganttproject.resource.HumanResourceManager
+import net.sourceforge.ganttproject.roles.RoleManagerImpl
 import net.sourceforge.ganttproject.task.Task
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -99,5 +103,21 @@ class TaskTableTest {
     assertNotNull(task2treeItem[task0])
     assertEquals(1, rootItem.children.size)
     assertEquals(2, sync2.filteredCount)
+  }
+
+  @Test
+  fun `coordinator column shows only coordinators`() {
+    val taskManager = TestSetupHelper.newTaskManagerBuilder().build()
+    val roleManager = RoleManagerImpl()
+    val resourceManager = HumanResourceManager(roleManager.defaultRole, CustomColumnsManager(), roleManager)
+    val task = taskManager.newTaskBuilder().withName("Task0").build()
+    val coordinator = resourceManager.newResourceBuilder().withName("Joe").withID(1).build()
+    val worker = resourceManager.newResourceBuilder().withName("Jane").withID(2).build()
+    task.assignmentCollection.addAssignment(coordinator).isCoordinator = true
+    task.assignmentCollection.addAssignment(worker)
+
+    val model = TaskTableModel(CustomColumnsManager())
+
+    assertEquals("Joe", model.getValueAt(task, TaskDefaultColumn.COORDINATOR))
   }
 }
