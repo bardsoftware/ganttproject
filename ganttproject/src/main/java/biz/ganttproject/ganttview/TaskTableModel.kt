@@ -58,7 +58,7 @@ class TaskTableModel(private val customColumnsManager: CustomPropertyManager): T
       TaskDefaultColumn.END_DATE       -> t.displayEnd
       TaskDefaultColumn.DURATION       -> t.duration
       TaskDefaultColumn.COMPLETION     -> t.completionPercentage
-      TaskDefaultColumn.COORDINATOR    -> t.assignments.joinToString(", ") { it.resource.name }
+      TaskDefaultColumn.COORDINATOR    -> TaskProperties.formatCoordinators(t)
       TaskDefaultColumn.PREDECESSORS   -> TaskProperties.formatPredecessors(t, ",", true)
       TaskDefaultColumn.ID             -> t.taskID
       TaskDefaultColumn.OUTLINE_NUMBER -> t.manager.taskHierarchy.getOutlinePath(t).joinToString(".")
