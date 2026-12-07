@@ -349,6 +349,8 @@ class EffortDrivenDurationTest {
   fun `setting only the end of an effort driven task gives the derived duration and takes the end back`() {
     val task = task("5")
     task.assign(resource("a"), 100f)
+    // A fixed start keeps the end set below after the start, whatever day the test runs on.
+    task.moveStartTo(9)
     val end = task.end.time
     task.setEndTo(27)
     assertEquals(5, task.days())
@@ -359,6 +361,7 @@ class EffortDrivenDurationTest {
   fun `setting only the end of a task without the flag keeps the end`() {
     val task = task("5", effortDriven = false)
     task.assign(resource("a"), 100f)
+    task.moveStartTo(9)
     val end = task.end.time
     task.setEndTo(27)
     assertEquals(false, end == task.end.time, "the end has to stay where it was set")
