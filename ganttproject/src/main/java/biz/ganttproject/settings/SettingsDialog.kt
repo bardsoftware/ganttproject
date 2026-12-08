@@ -21,22 +21,27 @@ package biz.ganttproject.settings
 import biz.ganttproject.FXUtil
 import biz.ganttproject.FxUiComponent
 import biz.ganttproject.app.RootLocalizer
+import biz.ganttproject.app.DialogPaneExt
 import biz.ganttproject.app.dialog
 import biz.ganttproject.colorFromUiManager
 import biz.ganttproject.core.option.ObservableObject
 import biz.ganttproject.ganttview.*
 import biz.ganttproject.ganttview.ItemListDialogPane
+import javafx.application.Platform
 import javafx.beans.property.BooleanProperty
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.collections.FXCollections
 import javafx.embed.swing.SwingNode
 import javafx.geometry.Insets
 import javafx.scene.Node
+import javafx.scene.control.DialogPane
 import javafx.scene.control.Label
 import javafx.scene.layout.Background
 import javafx.scene.layout.BackgroundFill
 import javafx.scene.layout.BorderPane
 import javafx.scene.layout.CornerRadii
+import javafx.scene.layout.Region
+import javafx.stage.Screen
 import net.sourceforge.ganttproject.IGanttProject
 import net.sourceforge.ganttproject.action.CancelAction
 import net.sourceforge.ganttproject.gui.UIFacade
@@ -44,6 +49,7 @@ import net.sourceforge.ganttproject.gui.options.OptionPageProviderPanel
 import net.sourceforge.ganttproject.gui.options.model.OptionPageProvider
 import net.sourceforge.ganttproject.plugins.PluginManager
 import javax.swing.SwingUtilities
+import kotlin.math.max
 
 data class OptionPageItem(
   override var title: String,
@@ -70,7 +76,15 @@ data class OptionPageItem(
   }
 }
 
-class OptionPageUi(editItem: ObservableObject<OptionPageItem?>, var resize: ()->Unit): ItemEditorPane {
+/**
+ * Shows the selected option page. When [isFitToPage] is true, the dialog window is resized to fit the contents
+ * of every page that gets selected. Otherwise, the dialog is resized only once, when the first page is shown.
+ */
+class OptionPageUi(
+  editItem: ObservableObject<OptionPageItem?>,
+  var resize: ()->Unit,
+  private val isFitToPage: Boolean = false
+): ItemEditorPane {
   private val borderPane = BorderPane()
   override val node: Node
     get() = borderPane
@@ -79,6 +93,11 @@ class OptionPageUi(editItem: ObservableObject<OptionPageItem?>, var resize: ()->
     editItem.addWatcher { event ->
       event.newValue?.let {
         if (it != event.oldValue) {
+          if (isFitToPage) {
+            showPageAndFit(it)
+            it.provider?.setActive(true)
+            return@addWatcher
+          }
           FXUtil.transitionCenterPane(borderPane, it.fxNode) {
             FXUtil.runLater(500) {
               resize()
@@ -95,12 +114,62 @@ class OptionPageUi(editItem: ObservableObject<OptionPageItem?>, var resize: ()->
   }
   override fun focus() {
   }
+
+  private fun showPageAndFit(item: OptionPageItem) {
+    val page = item.fxNode
+    val replacePage = {
+      borderPane.center = page
+      fitWindowToContent()
+    }
+    val onShown = {
+      // Fit again, in case the page layout changed while it was fading in.
+      fitWindowToContent()
+      page.requestFocus()
+    }
+    if (borderPane.center == null) {
+      replacePage()
+      onShown()
+    } else {
+      // The window is resized while the old page is faded out, so that the new page fades in already fitted.
+      FXUtil.transitionNode(borderPane, replacePage, onShown)
+    }
+  }
+
+  /**
+   * Resizes the dialog window to the preferred size of its contents, keeping it within the screen.
+   */
+  fun fitWindowToContent() {
+    val window = borderPane.scene?.window ?: return
+    val dialogPane = generateSequence(borderPane.parent) { it.parent }.filterIsInstance<DialogPane>().firstOrNull()
+      ?: return
+    // These may be pinned by the dialog controller or by the restored window bounds, and they would prevent
+    // the window from shrinking.
+    dialogPane.minWidth = Region.USE_COMPUTED_SIZE
+    dialogPane.prefWidth = Region.USE_COMPUTED_SIZE
+    dialogPane.prefHeight = Region.USE_COMPUTED_SIZE
+    (dialogPane as? DialogPaneExt)?.buttonBar?.minWidth = Region.USE_PREF_SIZE
+    dialogPane.applyCss()
+    dialogPane.layout()
+    window.sizeToScene()
+
+    val screen = Screen.getScreensForRectangle(window.x, window.y, window.width, window.height).firstOrNull()
+      ?: Screen.getPrimary()
+    val bounds = screen.visualBounds
+    if (window.width > bounds.width) window.width = bounds.width
+    if (window.height > bounds.height) window.height = bounds.height
+    if (window.x + window.width > bounds.maxX) window.x = max(bounds.minX, bounds.maxX - window.width)
+    if (window.y + window.height > bounds.maxY) window.y = max(bounds.minY, bounds.maxY - window.height)
+  }
 }
 
-class SettingsDialogFx(private val project: IGanttProject,
-                       private val uiFacade: UIFacade,
-                       private val pageOrderKey: String,
-                       private val titleKey: String) {
+class SettingsDialogFx @JvmOverloads constructor(
+  private val project: IGanttProject,
+  private val uiFacade: UIFacade,
+  private val pageOrderKey: String,
+  private val titleKey: String,
+  // If true, the dialog is resized to fit the contents of the selected page every time a page is selected.
+  private val isFitToPage: Boolean = false
+) {
   fun showSettingsDialog() {
     dialog(id = "settings", title = ourLocalizer.formatText(titleKey)) { dialogApi ->
       val listItems = FXCollections.observableArrayList(getPageProviders())
@@ -115,6 +184,7 @@ class SettingsDialogFx(private val project: IGanttProject,
       }
 
 
+      val optionPageUi = OptionPageUi(editItem, dialogApi::resize, isFitToPage)
       val dialogPane = ItemListDialogPane<OptionPageItem>(
         listItems,
         editItem,
@@ -126,7 +196,7 @@ class SettingsDialogFx(private val project: IGanttProject,
           false
         )},
         dialogModel,
-        OptionPageUi(editItem, dialogApi::resize),
+        optionPageUi,
         ourLocalizer
       )
 
@@ -143,6 +213,11 @@ class SettingsDialogFx(private val project: IGanttProject,
       dialogPane.build(dialogApi)
 
       dialogApi.setupButton(CancelAction.create("cancel") {})
+      if (isFitToPage) {
+        // The first page is selected before the window is shown. Deferred, so that it runs after the window
+        // bounds are restored from the previous session.
+        dialogApi.onShown = { Platform.runLater { optionPageUi.fitWindowToContent() } }
+      }
     }
   }
 

@@ -29,27 +29,20 @@ import javafx.collections.ListChangeListener
 import javafx.collections.ObservableList
 import javafx.geometry.Insets
 import javafx.geometry.Side
-import javafx.scene.control.ButtonType
-import javafx.scene.control.ColorPicker
-import javafx.scene.control.SelectionMode
-import javafx.scene.control.Tab
-import javafx.scene.control.TabPane
-import javafx.scene.control.TableCell
-import javafx.scene.control.TableColumn
-import javafx.scene.control.TableView
+import javafx.scene.control.*
 import javafx.scene.control.cell.ComboBoxTableCell
 import javafx.scene.control.cell.TextFieldTableCell
-import javafx.scene.paint.Color as FxColor
 import javafx.util.StringConverter
 import net.sourceforge.ganttproject.gui.AbstractTableAndActionsComponentFx
 import net.sourceforge.ganttproject.gui.TableView2TableActionsModel
 import net.sourceforge.ganttproject.language.GanttLanguage
 import org.controlsfx.control.tableview2.TableView2
-import java.awt.Color as AwtColor
+import org.w3c.util.DateParser
 import java.text.ParseException
 import java.time.LocalDate
-import java.time.ZoneId
-import java.util.Date
+import java.util.*
+import javafx.scene.paint.Color as FxColor
+import java.awt.Color as AwtColor
 
 /** JavaFX editor for the one-off and recurring calendar events. */
 class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onChange: () -> Unit = {}) : TabPane() {
@@ -99,12 +92,8 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
 
       // The table is bound to the observable list of events, so it refreshes itself.
       override fun refreshTable() {}
-
-      // The component disables "Delete" when the last row is selected, assuming it is a placeholder row for adding
-      // new items. This table has no such row, hence we report one more item than there is.
-      override val itemCount: Int get() = events.size + 1
     }
-    val content = AbstractTableAndActionsComponentFx(table, model).createDefaultLayout(Side.BOTTOM).apply {
+    val content = AbstractTableAndActionsComponentFx(table, model, hasNewItemRow = false).createDefaultLayout(Side.BOTTOM).apply {
       padding = Insets(5.0)
     }
     return Tab(RootLocalizer.formatText(titleKey), content).apply { isClosable = false }
@@ -149,12 +138,13 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
       setOnEditCommit { event -> replace(event.tablePosition.row, event.rowValue, type = event.newValue) }
     }
 
-  private fun colorColumn(): TableColumn<CalendarEvent, AwtColor?> =
-    TableColumn<CalendarEvent, AwtColor?>(RootLocalizer.formatText("calendar.editor.column.color.title")).apply {
+  // CalendarEvent stores an AWT colour; the table works with JavaFX colours and converts at the model boundary.
+  private fun colorColumn(): TableColumn<CalendarEvent, FxColor?> =
+    TableColumn<CalendarEvent, FxColor?>(RootLocalizer.formatText("calendar.editor.column.color.title")).apply {
       prefWidth = 80.0
-      setCellValueFactory { ReadOnlyObjectWrapper(it.value.color) }
+      setCellValueFactory { ReadOnlyObjectWrapper(it.value.color?.toFxColor()) }
       setCellFactory {
-        object : TableCell<CalendarEvent, AwtColor?>() {
+        object : TableCell<CalendarEvent, FxColor?>() {
           private val picker = ColorPicker()
           // ColorPicker fires onAction on programmatic value changes too, so we ignore the ones made in updateItem.
           private var isUpdatingPicker = false
@@ -164,18 +154,18 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
             picker.setOnAction {
               if (!isUpdatingPicker && index >= 0 && index < tableView.items.size) {
                 val old = tableView.items[index]
-                tableView.items[index] = old.withColor(picker.value.toAwtColor())
+                tableView.items[index] = old.withColor(picker.value)
               }
             }
           }
 
-          override fun updateItem(item: AwtColor?, empty: Boolean) {
+          override fun updateItem(item: FxColor?, empty: Boolean) {
             super.updateItem(item, empty)
             graphic = if (empty) null else picker.also {
               isUpdatingPicker = true
               try {
                 // A null colour is only displayed as gray; it stays null until the user picks a colour.
-                it.value = item?.toFxColor() ?: FxColor.GRAY
+                it.value = item ?: FxColor.GRAY
               } finally {
                 isUpdatingPicker = false
               }
@@ -186,15 +176,17 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
     }
 
   private fun replace(row: Int, event: CalendarEvent, date: Date? = event.date, title: String? = event.title,
-                      type: CalendarEvent.Type = event.type, color: AwtColor? = event.color) {
+                      type: CalendarEvent.Type = event.type) {
     val items = if (event.isRecurring) recurringEvents else oneOffEvents
     if (row in items.indices) {
-      items[row] = CalendarEvent.newEvent(date, event.isRecurring, type, title, color)
+      items[row] = CalendarEvent.newEvent(date, event.isRecurring, type, title, event.color)
     }
   }
 
   private fun showDatePicker(recurring: Boolean, events: ObservableList<CalendarEvent>) {
-    val picker = MultiDatePicker().apply { value = LocalDate.now() }
+    val picker = MultiDatePicker().apply {
+      initialize(LocalDate.now())
+    }
     dialog(RootLocalizer.formatText("calendar.editor.datePickerDialog.title"), "calendar.event.add") { controller: DialogController ->
       controller.frameStyle = FrameStyle.NO_FRAME
       controller.addStyleSheet("/biz/ganttproject/app/Dialog.css")
@@ -206,8 +198,8 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
         button.text = RootLocalizer.formatText("add")
         button.setOnAction {
           picker.selectedDates.forEach { selected ->
-            val date = Date.from(selected.atStartOfDay(ZoneId.systemDefault()).toInstant())
-            if (events.none { it.date?.toInstant()?.atZone(ZoneId.systemDefault())?.toLocalDate() == selected }) {
+            val date = DateParser.toJavaDate(selected)
+            if (events.none { it.date?.let(DateParser::toLocalDate) == selected }) {
               events.add(CalendarEvent.newEvent(date, recurring, CalendarEvent.Type.HOLIDAY, "", null))
             }
           }
@@ -220,7 +212,7 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
   private fun eventTypeText(type: CalendarEvent.Type) =
     GanttLanguage.getInstance().getText("calendar.editor.column.type.value.${type.name.lowercase()}")
 
-  private fun CalendarEvent.withColor(color: AwtColor?) = CalendarEvent.newEvent(date, isRecurring, type, title, color)
+  private fun CalendarEvent.withColor(color: FxColor) = CalendarEvent.newEvent(date, isRecurring, type, title, color.toAwtColor())
 
   private fun AwtColor.toFxColor() = FxColor.rgb(red, green, blue, alpha / 255.0)
   private fun FxColor.toAwtColor() = AwtColor(red.toFloat(), green.toFloat(), blue.toFloat(), opacity.toFloat())

@@ -88,10 +88,10 @@ class DateIntervalListEditorFx(private val model: DateIntervalModel) : HBox() {
     override val isDisabled: Boolean
       get() = listView.isDisable
     override val itemCount: Int
-      get() = listView.items.size + 1
+      get() = listView.items.size
   }
 
-  private val component = AbstractTableAndActionsComponentFx(listView, tableActionsModel)
+  private val component = AbstractTableAndActionsComponentFx(listView, tableActionsModel, hasNewItemRow = false)
 
   init {
     stylesheets.add("/biz/ganttproject/lib/MultiDatePicker.css")

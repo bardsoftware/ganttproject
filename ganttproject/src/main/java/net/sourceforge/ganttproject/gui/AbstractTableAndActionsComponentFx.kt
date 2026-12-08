@@ -68,10 +68,14 @@ interface TableActionsModel<T> {
 
 /**
  * A JavaFX/Kotlin implementation of a component consisting of a table and a set of actions.
+ *
+ * @param hasNewItemRow true if the last table row is a placeholder for adding a new item. Such a row can't be deleted,
+ *   so the "Delete" action is disabled when it is selected.
  */
 class AbstractTableAndActionsComponentFx<T>(
   private val tableRegion: Region,
-  private val model: TableActionsModel<T>
+  private val model: TableActionsModel<T>,
+  private val hasNewItemRow: Boolean = true
 ) {
   val fxComponent by lazy {
     createDefaultLayout().also {
@@ -125,7 +129,8 @@ class AbstractTableAndActionsComponentFx<T>(
     val selectedIndices = model.selectedIndices
     val isTableEnabled = !model.isDisabled
     actionAddRow.isEnabled = isTableEnabled
-    actionDeleteRow.isEnabled = isTableEnabled && selectedIndices.isNotEmpty() && !selectedIndices.contains(model.itemCount - 1)
+    val isNewItemRowSelected = hasNewItemRow && selectedIndices.contains(model.itemCount - 1)
+    actionDeleteRow.isEnabled = isTableEnabled && selectedIndices.isNotEmpty() && !isNewItemRowSelected
 
     val selectedItems = getSelectedItems()
     additionalActions.forEach { action ->

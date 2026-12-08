@@ -40,29 +40,32 @@ class MultiDatePicker : DatePicker() {
   val popupContent: Node
     get() = (skin as DatePickerSkin).popupContent
 
+  fun initialize(initDate: LocalDate) {
+    value = initDate
+    selectedDatesList.add(initDate)
+    lastSelectedDate = initDate
+  }
+
   init {
     skin = DatePickerSkin(this)
     val mouseClickedEventHandler = EventHandler { clickEvent: MouseEvent ->
       if (clickEvent.button == MouseButton.PRIMARY) {
-        lastSelectedDate?.let {
-          selectedDatesList.clear()
-          var startDate: LocalDate
-          val endDate: LocalDate
-          if (value.isAfter(it)) {
-            startDate = it
-            endDate = value
-          } else {
-            startDate = value
-            endDate = it
-          }
-          do {
+        val anchor = lastSelectedDate
+        selectedDatesList.clear()
+        if (clickEvent.isShiftDown && anchor != null) {
+          // Shift+click: select the range between the anchor date and the clicked date.
+          // The anchor stays where it was, so that subsequent Shift+clicks adjust the range.
+          var startDate = minOf(anchor, value)
+          val endDate = maxOf(anchor, value)
+          while (!startDate.isAfter(endDate)) {
             selectedDatesList.add(startDate)
             startDate = startDate.plusDays(1)
-          } while (!startDate.isAfter(endDate))
-        } ?: run {
+          }
+        } else {
+          // Plain click: select a single date and make it the new range anchor.
           selectedDatesList.add(value)
+          lastSelectedDate = value
         }
-        lastSelectedDate = value
       }
       val datePickerContent = popupContent as DatePickerContent
       datePickerContent.updateDayCells()
@@ -77,19 +80,19 @@ class MultiDatePicker : DatePicker() {
           } else {
             removeEventHandler(MouseEvent.MOUSE_CLICKED, mouseClickedEventHandler)
           }
-          styleClass.add(if (selectedDatesList.isNotEmpty() && selectedDatesList.contains(item)) {
-            if (item == selectedDatesList.first() || item == selectedDatesList.last()) {
-              "edge-of-range"
-              // "-fx-background-color: -fx-edge-selected-cell-color"
-            } else {
-               //"-fx-background-color: -fx-selected-cell-color"
-              "item-of-range"
-            }
-          } else {
-            null
-          })
+          styleClass.removeAll(EDGE_OF_RANGE, ITEM_OF_RANGE)
+          if (item != null && !empty && selectedDatesList.contains(item)) {
+            styleClass.add(
+              if (item == selectedDatesList.first() || item == selectedDatesList.last()) EDGE_OF_RANGE else ITEM_OF_RANGE
+            )
+          }
         }
       }
     }
+  }
+
+  companion object {
+    private const val EDGE_OF_RANGE = "edge-of-range"
+    private const val ITEM_OF_RANGE = "item-of-range"
   }
 }

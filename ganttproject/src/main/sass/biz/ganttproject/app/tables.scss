@@ -20,3 +20,30 @@
 .table-cell:disabled {
   -fx-opacity: 0.5;
 }
+
+// Color pickers in table cells are borderless and blend with the cell;
+// the regular Modena frame appears on hover and when the picker is focused.
+.table-cell > .color-picker {
+  -fx-background-color: transparent;
+  -fx-background-insets: 0;
+  -fx-background-radius: 3px;
+
+  // The arrow button paints its own frame, so it is cleared in all states;
+  // when the picker is hovered or focused, the picker's own frame surrounds it.
+  > .arrow-button {
+    -fx-background-color: transparent;
+  }
+
+  &:hover {
+    -fx-color: -fx-hover-base;
+    -fx-background-color: -fx-shadow-highlight-color, -fx-outer-border, -fx-inner-border, -fx-body-color;
+    -fx-background-insets: 0 0 -1 0, 0, 1, 2;
+    -fx-background-radius: 3px, 3px, 2px, 1px;
+  }
+
+  &:focused, &:showing {
+    -fx-background-color: -fx-focus-color, -fx-inner-border, -fx-body-color, -fx-faint-focus-color, -fx-body-color;
+    -fx-background-insets: -0.2, 1, 2, -1.4, 2.6;
+    -fx-background-radius: 3, 2, 1, 4, 1;
+  }
+}
