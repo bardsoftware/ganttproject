@@ -29,8 +29,8 @@ import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import net.sourceforge.ganttproject.calendar.MultiDatePicker
 import net.sourceforge.ganttproject.language.GanttLanguage
+import org.w3c.util.DateParser
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.*
 import kotlin.collections.toTypedArray
 
@@ -88,13 +88,12 @@ class DateIntervalListEditorFx(private val model: DateIntervalModel) : HBox() {
     override val isDisabled: Boolean
       get() = listView.isDisable
     override val itemCount: Int
-      get() = listView.items.size + 1
+      get() = listView.items.size
   }
 
-  private val component = AbstractTableAndActionsComponentFx(listView, tableActionsModel)
+  private val component = AbstractTableAndActionsComponentFx(listView, tableActionsModel, hasNewItemRow = false)
 
   init {
-    stylesheets.add("/biz/ganttproject/lib/MultiDatePicker.css")
     stylesheets.add("/biz/ganttproject/task/TaskPropertiesDialog.css")
     stylesheets.add("/biz/ganttproject/app/tables.css")
     stylesheets.add("/biz/ganttproject/app/buttons.css")
@@ -123,7 +122,7 @@ class DateIntervalListEditorFx(private val model: DateIntervalModel) : HBox() {
 fun showDatePicker(addInterval: (DateInterval)->Unit) {
   val title = RootLocalizer.formatText("calendar.editor.datePickerDialog.title")
   val multiDatePicker = MultiDatePicker()
-  multiDatePicker.value = LocalDate.now()
+  multiDatePicker.initialize(LocalDate.now())
 
   /*
   // TODO: this is probably a better way, e.g. because it auto-hides
@@ -146,8 +145,8 @@ fun showDatePicker(addInterval: (DateInterval)->Unit) {
       button.setOnAction {
         val selectedDates = multiDatePicker.selectedDates
         if (selectedDates.isNotEmpty()) {
-          val start = Date.from(selectedDates.first().atStartOfDay(ZoneId.systemDefault()).toInstant())
-          val end = Date.from(selectedDates.last().atStartOfDay(ZoneId.systemDefault()).toInstant())
+          val start = DateParser.toJavaDate(selectedDates.first())
+          val end = DateParser.toJavaDate(selectedDates.last())
           addInterval(DateInterval.createFromVisibleDates(start, end))
         }
         controller.hide()

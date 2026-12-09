@@ -54,7 +54,7 @@ internal interface RowBuilder {
 private val MIN_COLUMN_WIDTH = 100.0
 
 class PropertySheet(
-  val node: Node,
+  val node: Pane,
   val validationErrors: ObservableMap<ObservableProperty<*>, String>,
   val isEscCloseEnabled: BooleanProperty
 ) {
@@ -83,8 +83,20 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
 
   override fun title(title: String) = title(localizer.create(title))
 
-  fun skip(rowNum: Int = 1) {
+  override fun skip(rowNum: Int) {
     rowBuilders.add(LabelRowBuilder("\n".repeat(rowNum), "skip"))
+  }
+
+  override fun label(text: String) {
+    rowBuilders.add(LabelRowBuilder(text, "label"))
+  }
+
+  override fun label(text: ObservableString) {
+    rowBuilders.add(ObservableLabelRowBuilder(text))
+  }
+
+  override fun custom(node: Node, labelText: String?) {
+    rowBuilders.add(CustomRowBuilder(node, labelText))
   }
 
   override fun text(property: ObservableString, optionValues: (TextDisplayOptions.()->Unit)?) {
@@ -108,31 +120,13 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     })
   }
 
-  override fun binaryChoice(property: ObservableBoolean, options: (BooleanDisplayOptions.() -> Unit)?) {
-    val options = options?.let { BooleanDisplayOptions().apply(it) } ?: BooleanDisplayOptions()
-    when (options.editorStyle) {
-      BooleanEditorStyle.CHECKBOX -> doCheckbox(property, options)
-      BooleanEditorStyle.RADIO -> doRadio(property, options)
-      else -> {
-        println("Unsupported editor style: ${options.editorStyle}, using checkbox")
-        checkbox(property)
-      }
-    }
-  }
-
-  override fun checkbox(property: ObservableBoolean) {
-    doCheckbox(property, null)
-  }
-
-  private fun doCheckbox(property: ObservableBoolean, displayOptions: BooleanDisplayOptions?) {
+  override fun checkbox(property: ObservableBoolean, options: (BooleanDisplayOptions.() -> Unit)?) {
+    val displayOptions = options?.let { BooleanDisplayOptions().apply(it) }
     rowBuilders.add(createOptionItem(property, createBooleanOptionEditor(property), displayOptions))
   }
 
-  override fun radio(property: ObservableBoolean) {
-    doRadio(property, null)
-  }
-
-  private fun doRadio(property: ObservableBoolean, displayOptions: BooleanDisplayOptions?) {
+  override fun radio(property: ObservableBoolean, options: (BooleanDisplayOptions.() -> Unit)?) {
+    val displayOptions = options?.let { BooleanDisplayOptions().apply(it) }
     rowBuilders.add(run {
       createOptionItem(property, createRadioButtonOptionEditor(property, displayOptions).component, displayOptions)
     })
@@ -141,7 +135,7 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
   override fun date(property: ObservableDate, options: (DateDisplayOptions.()->Unit)?) {
     rowBuilders.add(run {
       val optionValues = options?.let { DateDisplayOptions(createDateConverter()).apply(it) } ?: DateDisplayOptions(createDateConverter())
-      createOptionItem(property, createDateOptionEditor(property, optionValues))
+      createOptionItem(property, createDateOptionEditor(property, optionValues), optionValues)
     })
   }
 
@@ -167,6 +161,13 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     rowBuilders.add(run {
       val options = optionValues?.let { DropdownDisplayOptions<E>().apply(it) }
       createOptionItem(property, createEnumerationOptionEditor(property, displayOptions = options), options)
+    })
+  }
+
+  override fun <E: Enum<E>> radioGroup(property: ObservableEnum<E>, optionValues: (RadioGroupDisplayOptions<E>.() -> Unit)?) {
+    rowBuilders.add(run {
+      val options = optionValues?.let { RadioGroupDisplayOptions<E>().apply(it) }
+      createOptionItem(property, createEnumerationRadioGroup(property, options), options)
     })
   }
 
@@ -247,6 +248,28 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     }
     val key2i18n: List<Pair<E, String>> = option.allValues.map { it to value2string(it) } .toList()
     return createDropdownEditor(option, key2i18n, displayOptions)
+  }
+
+  private fun <E: Enum<E>> createEnumerationRadioGroup(
+    option: ObservableEnum<E>, displayOptions: RadioGroupDisplayOptions<E>? = null
+  ): Node {
+    val value2string = displayOptions?.value2string ?: {
+      localizer.formatText("${option.id}.value.${it.name.lowercase()}")
+    }
+    val buttons = option.allValues.map { value ->
+      RadioButton(value2string(value)).also { button ->
+        button.isSelected = option.value == value
+        button.setOnAction { option.set(value, button) }
+        option.addWatcher { event ->
+          if (event.trigger != button) {
+            button.isSelected = event.newValue == value
+          }
+        }
+        option.isWritable.addWatcher { event -> button.isDisable = !event.newValue }
+        button.isDisable = !option.isWritable.value
+      }
+    }
+    return VBox(5.0, *buttons.toTypedArray())
   }
 
 
@@ -549,6 +572,35 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     }
   }
 
+  inner class ObservableLabelRowBuilder(private val text: ObservableString): RowBuilder {
+    override fun build(grid: GridPane, rowNum: Int): Int {
+      val label = Label(text.value).also { it.styleClass.add("label") }
+      text.addWatcher { label.text = it.newValue }
+      gridPane.add(label, 0, rowNum, 2, 1)
+      return rowNum
+    }
+  }
+
+  inner class CustomRowBuilder(private val node: Node, private val labelText: String?): RowBuilder {
+    override fun build(grid: GridPane, rowNum: Int): Int {
+      if (labelText == null) {
+        grid.add(node, 0, rowNum, 2, 1)
+      } else {
+        val label = Label(labelText).also { it.styleClass.add("label") }
+        grid.add(label, 0, rowNum)
+        GridPane.setHalignment(label, HPos.RIGHT)
+        GridPane.setValignment(label, VPos.TOP)
+        grid.add(node, 1, rowNum)
+        GridPane.setHgrow(node, Priority.ALWAYS)
+      }
+      if (node is Region) {
+        node.minWidth = MIN_COLUMN_WIDTH
+        node.maxWidth = Double.MAX_VALUE
+      }
+      return rowNum
+    }
+  }
+
   private fun getOptionHelpUrl(option: ObservableProperty<*>) = localizer.formatTextOrNull("${option.id}.helpUrl")
 
 }
@@ -560,7 +612,7 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
  * ...
  * }
  */
-fun properties(i18n: Localizer = RootLocalizer, code: PropertyPaneBuilderImpl.()->Unit): Node = PropertySheetBuilder(i18n).pane(code).node
+fun properties(i18n: Localizer = RootLocalizer, code: PropertyPaneBuilderImpl.()->Unit): Pane = PropertySheetBuilder(i18n).pane(code).node
 /**
  * Provides a small DSL for building a property sheet.
  */

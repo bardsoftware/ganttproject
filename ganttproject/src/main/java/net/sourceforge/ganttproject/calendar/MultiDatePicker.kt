@@ -20,11 +20,15 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 
 package net.sourceforge.ganttproject.calendar
 
+import biz.ganttproject.app.RootLocalizer
+import biz.ganttproject.lib.fx.vbox
+import biz.ganttproject.setSwingBackground
 import com.sun.javafx.scene.control.DatePickerContent
 import javafx.event.EventHandler
 import javafx.scene.Node
 import javafx.scene.control.DateCell
 import javafx.scene.control.DatePicker
+import javafx.scene.control.Label
 import javafx.scene.control.skin.DatePickerSkin
 import javafx.scene.input.MouseButton
 import javafx.scene.input.MouseEvent
@@ -36,36 +40,49 @@ class MultiDatePicker : DatePicker() {
   private val selectedDatesList = mutableListOf<LocalDate>()
   private var lastSelectedDate: LocalDate? = null
 
+  val datePickerPopupContent get() = (skin as DatePickerSkin).popupContent as DatePickerContent
   val selectedDates: List<LocalDate> get() = selectedDatesList.toList()
-  val popupContent: Node
-    get() = (skin as DatePickerSkin).popupContent
+  val popupContent: Node by lazy {
+    vbox {
+      addClasses("gp-multi-date-picker")
+      addStylesheets("/biz/ganttproject/lib/MultiDatePicker.css")
+      add(datePickerPopupContent)
+      add(Label(RootLocalizer.formatText("calendar.editor.datePickerDialog.hint")).also {
+        it.styleClass.add("helpline")
+      })
+    }.also {
+      it.setSwingBackground()
+    }
+  }
+
+  fun initialize(initDate: LocalDate) {
+    value = initDate
+    selectedDatesList.add(initDate)
+    lastSelectedDate = initDate
+  }
 
   init {
     skin = DatePickerSkin(this)
     val mouseClickedEventHandler = EventHandler { clickEvent: MouseEvent ->
       if (clickEvent.button == MouseButton.PRIMARY) {
-        lastSelectedDate?.let {
-          selectedDatesList.clear()
-          var startDate: LocalDate
-          val endDate: LocalDate
-          if (value.isAfter(it)) {
-            startDate = it
-            endDate = value
-          } else {
-            startDate = value
-            endDate = it
-          }
-          do {
+        val anchor = lastSelectedDate
+        selectedDatesList.clear()
+        if (clickEvent.isShiftDown && anchor != null) {
+          // Shift+click: select the range between the anchor date and the clicked date.
+          // The anchor stays where it was, so that subsequent Shift+clicks adjust the range.
+          var startDate = minOf(anchor, value)
+          val endDate = maxOf(anchor, value)
+          while (!startDate.isAfter(endDate)) {
             selectedDatesList.add(startDate)
             startDate = startDate.plusDays(1)
-          } while (!startDate.isAfter(endDate))
-        } ?: run {
+          }
+        } else {
+          // Plain click: select a single date and make it the new range anchor.
           selectedDatesList.add(value)
+          lastSelectedDate = value
         }
-        lastSelectedDate = value
       }
-      val datePickerContent = popupContent as DatePickerContent
-      datePickerContent.updateDayCells()
+      datePickerPopupContent.updateDayCells()
       clickEvent.consume()
     }
     dayCellFactory = Callback {
@@ -77,19 +94,19 @@ class MultiDatePicker : DatePicker() {
           } else {
             removeEventHandler(MouseEvent.MOUSE_CLICKED, mouseClickedEventHandler)
           }
-          styleClass.add(if (selectedDatesList.isNotEmpty() && selectedDatesList.contains(item)) {
-            if (item == selectedDatesList.first() || item == selectedDatesList.last()) {
-              "edge-of-range"
-              // "-fx-background-color: -fx-edge-selected-cell-color"
-            } else {
-               //"-fx-background-color: -fx-selected-cell-color"
-              "item-of-range"
-            }
-          } else {
-            null
-          })
+          styleClass.removeAll(EDGE_OF_RANGE, ITEM_OF_RANGE)
+          if (item != null && !empty && selectedDatesList.contains(item)) {
+            styleClass.add(
+              if (item == selectedDatesList.first() || item == selectedDatesList.last()) EDGE_OF_RANGE else ITEM_OF_RANGE
+            )
+          }
         }
       }
     }
+  }
+
+  companion object {
+    private const val EDGE_OF_RANGE = "edge-of-range"
+    private const val ITEM_OF_RANGE = "item-of-range"
   }
 }

@@ -29,12 +29,13 @@ import javafx.collections.ObservableList
 import javafx.embed.swing.SwingFXUtils
 import javafx.event.ActionEvent
 import javafx.event.EventHandler
+import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.Node
 import javafx.scene.Parent
 import javafx.scene.control.*
 import javafx.scene.input.MouseEvent
-import javafx.scene.layout.BorderPane
+import javafx.scene.layout.*
 import javafx.scene.paint.Color
 import javafx.scene.text.Text
 import javafx.stage.Window
@@ -430,4 +431,12 @@ fun setupAutoRepeat(button: Button, action: ()->Unit, intervalMs: Int) {
   val handler = MouseHandlerImpl()
   button.setOnMousePressed(handler.createPressedHandler())
   button.setOnMouseReleased(handler.createReleasedHandler())
+}
+
+fun Region.setSwingBackground() {
+  background = Background(
+    BackgroundFill(
+      "Panel.background".colorFromUiManager(), CornerRadii.EMPTY, Insets.EMPTY
+    )
+  )
 }

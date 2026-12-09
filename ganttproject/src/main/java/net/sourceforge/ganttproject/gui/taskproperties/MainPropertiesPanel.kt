@@ -18,13 +18,16 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 */
 package net.sourceforge.ganttproject.gui.taskproperties
 
-import biz.ganttproject.app.*
-import biz.ganttproject.colorFromUiManager
+import biz.ganttproject.app.FXThread
+import biz.ganttproject.app.PropertySheetBuilder
+import biz.ganttproject.app.RootLocalizer
+import biz.ganttproject.app.i18n
 import biz.ganttproject.core.chart.render.Style
 import biz.ganttproject.core.chart.render.TaskTexture
 import biz.ganttproject.core.option.*
 import biz.ganttproject.core.time.GanttCalendar
 import biz.ganttproject.createButton
+import biz.ganttproject.setSwingBackground
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import de.jensd.fx.glyphs.fontawesome.FontAwesomeIcon
@@ -32,11 +35,12 @@ import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView
 import javafx.collections.FXCollections
 import javafx.collections.MapChangeListener
 import javafx.event.EventHandler
-import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.control.Button
 import javafx.scene.control.ContentDisplay
-import javafx.scene.layout.*
+import javafx.scene.layout.GridPane
+import javafx.scene.layout.HBox
+import javafx.scene.layout.StackPane
 import javafx.scene.shape.Rectangle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,7 +119,7 @@ class MainPropertiesPanel(private val task: Task, private val taskView: TaskView
   }
 
   private fun getFxNode() = StackPane().apply {
-    background = Background(BackgroundFill("Panel.background".colorFromUiManager(), CornerRadii.EMPTY, Insets.EMPTY))
+    setSwingBackground()
     val leftPane = PropertySheetBuilder(i18n).pane {
       stylesheet("/biz/ganttproject/task/TaskPropertiesDialog.css")
       title("section.main")

@@ -20,11 +20,14 @@ package net.sourceforge.ganttproject.gui.options;
 
 import java.awt.Component;
 
+import biz.ganttproject.FxUiComponent;
 import biz.ganttproject.core.option.GPOptionGroup;
+import javafx.scene.Node;
 
 
-public class ProjectBasicOptionPageProvider extends OptionPageProviderBase {
+public class ProjectBasicOptionPageProvider extends OptionPageProviderBase implements FxUiComponent {
   private ProjectSettingsPanel mySettingsPanel;
+  private ProjectBasicOptionPageFx myFxPage;
 
   public ProjectBasicOptionPageProvider() {
     super("project.basic");
@@ -49,7 +52,17 @@ public class ProjectBasicOptionPageProvider extends OptionPageProviderBase {
   }
 
   @Override
+  public Node buildNode() {
+    myFxPage = new ProjectBasicOptionPageFx(getProject());
+    return myFxPage.getNode();
+  }
+
+  @Override
   public void commit() {
-    mySettingsPanel.applyChanges(false);
+    if (myFxPage != null) {
+      myFxPage.commit();
+    } else if (mySettingsPanel != null) {
+      mySettingsPanel.applyChanges(false);
+    }
   }
 }

@@ -20,6 +20,7 @@ package net.sourceforge.ganttproject.gui.options;
 
 import biz.ganttproject.core.option.DefaultDateOption;
 import biz.ganttproject.core.option.GPOptionGroup;
+import biz.ganttproject.FxUiComponent;
 import biz.ganttproject.core.time.CalendarFactory;
 import biz.ganttproject.core.time.TimeDuration;
 import com.google.common.collect.Lists;
@@ -31,6 +32,7 @@ import net.sourceforge.ganttproject.task.algorithm.AlgorithmException;
 import net.sourceforge.ganttproject.task.algorithm.ShiftTaskTreeAlgorithm;
 
 import javax.swing.*;
+import javafx.scene.Node;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.awt.image.ConvolveOp;
@@ -44,7 +46,8 @@ import java.util.List;
  *
  * @author Dmitry Barashev
  */
-public class ProjectCalendarOptionPageProvider extends OptionPageProviderBase {
+public class ProjectCalendarOptionPageProvider extends OptionPageProviderBase implements FxUiComponent {
+  private ProjectCalendarOptionPageFx myFxPage;
   private WeekendsSettingsPanel myWeekendsPanel;
   private DefaultDateOption myProjectStartOption;
   private JRadioButton myMoveAllTasks;
@@ -168,6 +171,12 @@ public class ProjectCalendarOptionPageProvider extends OptionPageProviderBase {
     return OptionPageProviderBase.wrapContentComponent(result, getCanonicalPageTitle(), null);
   }
 
+  @Override
+  public Node buildNode() {
+    myFxPage = new ProjectCalendarOptionPageFx(getProject(), getUiFacade());
+    return myFxPage.getNode();
+  }
+
   protected void updateMoveOptions(TimeDuration moveDuration) {
     if (moveDuration.getLength() != 0) {
       String moveLabel = MessageFormat.format(
@@ -203,7 +212,13 @@ public class ProjectCalendarOptionPageProvider extends OptionPageProviderBase {
 
   @Override
   public void commit() {
-    myWeekendsPanel.applyChanges(false);
-    myProjectStartOption.commit();
+    if (myFxPage != null) {
+      myFxPage.commit();
+    } else if (myWeekendsPanel != null) {
+      myWeekendsPanel.applyChanges(false);
+      if (myProjectStartOption != null) {
+        myProjectStartOption.commit();
+      }
+    }
   }
 }
