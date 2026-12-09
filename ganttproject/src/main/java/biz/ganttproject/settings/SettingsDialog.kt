@@ -20,26 +20,21 @@ package biz.ganttproject.settings
 
 import biz.ganttproject.FXUtil
 import biz.ganttproject.FxUiComponent
-import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.DialogPaneExt
+import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.dialog
-import biz.ganttproject.colorFromUiManager
 import biz.ganttproject.core.option.ObservableObject
 import biz.ganttproject.ganttview.*
-import biz.ganttproject.ganttview.ItemListDialogPane
+import biz.ganttproject.setSwingBackground
 import javafx.application.Platform
 import javafx.beans.property.BooleanProperty
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.collections.FXCollections
 import javafx.embed.swing.SwingNode
-import javafx.geometry.Insets
 import javafx.scene.Node
 import javafx.scene.control.DialogPane
 import javafx.scene.control.Label
-import javafx.scene.layout.Background
-import javafx.scene.layout.BackgroundFill
 import javafx.scene.layout.BorderPane
-import javafx.scene.layout.CornerRadii
 import javafx.scene.layout.Region
 import javafx.stage.Screen
 import net.sourceforge.ganttproject.IGanttProject
@@ -215,7 +210,7 @@ class SettingsDialogFx @JvmOverloads constructor(
 
       dialogPane.isHeaderEnabled = false
       dialogPane.isAddRemoveEnabled = false
-      dialogPane.contentNode.background = Background(BackgroundFill("Panel.background".colorFromUiManager(), CornerRadii.EMPTY, Insets.EMPTY))
+      dialogPane.contentNode.setSwingBackground()
       dialogPane.build(dialogApi)
 
       dialogApi.setupButton(CancelAction.create("cancel") {})

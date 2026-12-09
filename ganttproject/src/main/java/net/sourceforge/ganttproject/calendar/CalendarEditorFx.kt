@@ -54,8 +54,20 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
   init {
     stylesheets.addAll("/biz/ganttproject/app/tables.css", "/biz/ganttproject/app/buttons.css")
     minHeight = 250.0
-    oneOffEvents.addListener(ListChangeListener { if (!isUpdatingEvents) onChange() })
-    recurringEvents.addListener(ListChangeListener { if (!isUpdatingEvents) onChange() })
+    // Sorting a table column reorders the backing list in place and fires a permutation-only change,
+    // which does not modify the calendar contents and must not be reported as an edit.
+    val contentChangeListener = ListChangeListener<CalendarEvent> { change ->
+      if (isUpdatingEvents) return@ListChangeListener
+      var isContentChanged = false
+      while (change.next()) {
+        if (!change.wasPermutated()) {
+          isContentChanged = true
+        }
+      }
+      if (isContentChanged) onChange()
+    }
+    oneOffEvents.addListener(contentChangeListener)
+    recurringEvents.addListener(contentChangeListener)
     tabs.addAll(
       createTab("calendar.editor.tab.oneoff.title", false, oneOffEvents),
       createTab("calendar.editor.tab.recurring.title", true, recurringEvents)
@@ -76,7 +88,7 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
   }
 
   private fun createTab(titleKey: String, recurring: Boolean, events: ObservableList<CalendarEvent>): Tab {
-    val table = TableView2<CalendarEvent>(events).apply {
+    val table = TableView2(events).apply {
       isEditable = true
       selectionModel.selectionMode = SelectionMode.MULTIPLE
       columnResizePolicy = TableView.CONSTRAINED_RESIZE_POLICY

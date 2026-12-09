@@ -21,11 +21,10 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 package net.sourceforge.ganttproject.calendar
 
 import biz.ganttproject.app.RootLocalizer
-import biz.ganttproject.colorFromUiManager
 import biz.ganttproject.lib.fx.vbox
+import biz.ganttproject.setSwingBackground
 import com.sun.javafx.scene.control.DatePickerContent
 import javafx.event.EventHandler
-import javafx.geometry.Insets
 import javafx.scene.Node
 import javafx.scene.control.DateCell
 import javafx.scene.control.DatePicker
@@ -33,9 +32,6 @@ import javafx.scene.control.Label
 import javafx.scene.control.skin.DatePickerSkin
 import javafx.scene.input.MouseButton
 import javafx.scene.input.MouseEvent
-import javafx.scene.layout.Background
-import javafx.scene.layout.BackgroundFill
-import javafx.scene.layout.CornerRadii
 import javafx.util.Callback
 import java.time.LocalDate
 
@@ -46,8 +42,8 @@ class MultiDatePicker : DatePicker() {
 
   val datePickerPopupContent get() = (skin as DatePickerSkin).popupContent as DatePickerContent
   val selectedDates: List<LocalDate> get() = selectedDatesList.toList()
-  val popupContent: Node
-    get() = vbox {
+  val popupContent: Node by lazy {
+    vbox {
       addClasses("gp-multi-date-picker")
       addStylesheets("/biz/ganttproject/lib/MultiDatePicker.css")
       add(datePickerPopupContent)
@@ -55,12 +51,9 @@ class MultiDatePicker : DatePicker() {
         it.styleClass.add("helpline")
       })
     }.also {
-      it.background = Background(
-        BackgroundFill(
-          "Panel.background".colorFromUiManager(), CornerRadii.EMPTY, Insets.EMPTY
-        )
-      )
+      it.setSwingBackground()
     }
+  }
 
   fun initialize(initDate: LocalDate) {
     value = initDate

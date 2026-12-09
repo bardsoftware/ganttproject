@@ -94,7 +94,6 @@ class DateIntervalListEditorFx(private val model: DateIntervalModel) : HBox() {
   private val component = AbstractTableAndActionsComponentFx(listView, tableActionsModel, hasNewItemRow = false)
 
   init {
-    stylesheets.add("/biz/ganttproject/lib/MultiDatePicker.css")
     stylesheets.add("/biz/ganttproject/task/TaskPropertiesDialog.css")
     stylesheets.add("/biz/ganttproject/app/tables.css")
     stylesheets.add("/biz/ganttproject/app/buttons.css")
@@ -123,7 +122,7 @@ class DateIntervalListEditorFx(private val model: DateIntervalModel) : HBox() {
 fun showDatePicker(addInterval: (DateInterval)->Unit) {
   val title = RootLocalizer.formatText("calendar.editor.datePickerDialog.title")
   val multiDatePicker = MultiDatePicker()
-  multiDatePicker.value = LocalDate.now()
+  multiDatePicker.initialize(LocalDate.now())
 
   /*
   // TODO: this is probably a better way, e.g. because it auto-hides

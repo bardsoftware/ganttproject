@@ -22,18 +22,18 @@ import biz.ganttproject.app.DIALOG_STYLESHEET
 import biz.ganttproject.app.DialogController
 import biz.ganttproject.app.DialogPlacement
 import biz.ganttproject.app.dialogFxBuild
-import biz.ganttproject.colorFromUiManager
 import biz.ganttproject.lib.fx.vbox
+import biz.ganttproject.setSwingBackground
 import biz.ganttproject.walkTree
 import javafx.application.Platform
 import javafx.embed.swing.SwingNode
 import javafx.event.EventHandler
-import javafx.geometry.Insets
 import javafx.scene.control.ButtonBar
 import javafx.scene.control.ButtonType
 import javafx.scene.control.Dialog
 import javafx.scene.input.KeyCombination
-import javafx.scene.layout.*
+import javafx.scene.layout.Priority
+import javafx.scene.layout.Region
 import javafx.stage.Screen
 import javafx.stage.Stage
 import net.sourceforge.ganttproject.action.CancelAction
@@ -211,7 +211,7 @@ class DialogImplSwingInFx(content: JComponent, private val buttonActions: Array<
             dialog.dialogPane.let { dlg ->
               dlg.walkTree { node ->
                 if (node is ButtonBar || node.styleClass.contains("button-pane")) {
-                  (node as Region).background = Background(BackgroundFill("Panel.background".colorFromUiManager(), CornerRadii.EMPTY, Insets.EMPTY))
+                  (node as Region).setSwingBackground()
                 }
               }
               dlg.layout()

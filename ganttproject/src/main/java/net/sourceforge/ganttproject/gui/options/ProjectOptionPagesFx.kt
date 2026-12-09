@@ -354,7 +354,6 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
     }
     startDate.addWatcher { updateMoveDuration(it.newValue) }
     updateMoveDuration(startDate.value)
-    moveStrategy.setWritable(false)
   }
 
   val node: Pane = properties {
@@ -494,8 +493,7 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
   }
 
   private fun updateBasedOnText() {
-    val base = allCalendars.firstOrNull { it.id != null && it.id == customCalendar.baseCalendarID }
-    basedOnText.value = base?.let { RootLocalizer.formatText("calendar.editor.basedOn", it.name ?: "") } ?: ""
+    basedOnText.value = basedOnLabel()
   }
 
   private fun basedOnLabel(): String {

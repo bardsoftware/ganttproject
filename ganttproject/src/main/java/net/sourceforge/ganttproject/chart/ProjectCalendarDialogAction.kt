@@ -20,12 +20,8 @@ package net.sourceforge.ganttproject.chart
 
 import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.dialog
-import biz.ganttproject.colorFromUiManager
-import javafx.geometry.Insets
+import biz.ganttproject.setSwingBackground
 import javafx.scene.control.ButtonType
-import javafx.scene.layout.Background
-import javafx.scene.layout.BackgroundFill
-import javafx.scene.layout.CornerRadii
 import net.sourceforge.ganttproject.IGanttProject
 import net.sourceforge.ganttproject.action.CancelAction
 import net.sourceforge.ganttproject.action.GPAction
@@ -56,7 +52,7 @@ class ProjectCalendarDialogAction(
         "/biz/ganttproject/settings/SettingsDialog.css"
 
       )
-      page.node.background = Background(BackgroundFill("Panel.background".colorFromUiManager(), CornerRadii.EMPTY, Insets.EMPTY))
+      page.node.setSwingBackground()
       dlg.setContent(page.node)
       dlg.setupButton(ButtonType.APPLY) { btn ->
         btn.text = RootLocalizer.formatText("apply")
