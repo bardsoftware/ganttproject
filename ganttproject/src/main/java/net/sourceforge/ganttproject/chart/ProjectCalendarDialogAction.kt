@@ -20,7 +20,12 @@ package net.sourceforge.ganttproject.chart
 
 import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.dialog
+import biz.ganttproject.colorFromUiManager
+import javafx.geometry.Insets
 import javafx.scene.control.ButtonType
+import javafx.scene.layout.Background
+import javafx.scene.layout.BackgroundFill
+import javafx.scene.layout.CornerRadii
 import net.sourceforge.ganttproject.IGanttProject
 import net.sourceforge.ganttproject.action.CancelAction
 import net.sourceforge.ganttproject.action.GPAction
@@ -44,11 +49,14 @@ class ProjectCalendarDialogAction(
     dialog(title = title, id = "project.calendar") { dlg ->
       val page = ProjectCalendarOptionPageFx(project, uiFacade)
       dlg.addStyleClass("dlg-project-calendar")
+      dlg.addStyleClass("dlg-settings")
       dlg.addStyleSheet(
         "/biz/ganttproject/app/Dialog.css",
         "/biz/ganttproject/app/Util.css",
         "/biz/ganttproject/settings/SettingsDialog.css"
+
       )
+      page.node.background = Background(BackgroundFill("Panel.background".colorFromUiManager(), CornerRadii.EMPTY, Insets.EMPTY))
       dlg.setContent(page.node)
       dlg.setupButton(ButtonType.APPLY) { btn ->
         btn.text = RootLocalizer.formatText("apply")

@@ -70,7 +70,11 @@
     .column-item-cell-empty {
       -fx-background-color: transparent;
     }
+  }
+}
 
+.dlg-settings {
+  .content-pane {
     .property-pane {
       -fx-padding: 20 20 20 20;
 
@@ -78,11 +82,10 @@
         @include textfield-with-button($gp-light-gray, $gp-dark-gray);
       }
     }
-
-    .tab-pane {
-      .tab-header-area {
-        -fx-background-color: transparent;
-      }
+  }
+  .tab-pane {
+    .tab-header-area {
+      -fx-background-color: transparent;
     }
   }
 }

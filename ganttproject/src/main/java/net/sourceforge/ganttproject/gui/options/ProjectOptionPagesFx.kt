@@ -38,6 +38,7 @@ import javafx.scene.control.cell.TextFieldListCell
 import javafx.scene.input.KeyEvent
 import javafx.scene.layout.FlowPane
 import javafx.scene.layout.HBox
+import javafx.scene.layout.Pane
 import javafx.scene.layout.StackPane
 import javafx.util.StringConverter
 import net.sourceforge.ganttproject.GPLogger
@@ -356,7 +357,7 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
     moveStrategy.setWritable(false)
   }
 
-  val node: Node = properties {
+  val node: Pane = properties {
     title("chooseWeekend")
     custom(createWeekendPane())
     skip(2)

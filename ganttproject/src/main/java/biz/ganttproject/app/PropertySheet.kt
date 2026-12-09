@@ -54,7 +54,7 @@ internal interface RowBuilder {
 private val MIN_COLUMN_WIDTH = 100.0
 
 class PropertySheet(
-  val node: Node,
+  val node: Pane,
   val validationErrors: ObservableMap<ObservableProperty<*>, String>,
   val isEscCloseEnabled: BooleanProperty
 ) {
@@ -612,7 +612,7 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
  * ...
  * }
  */
-fun properties(i18n: Localizer = RootLocalizer, code: PropertyPaneBuilderImpl.()->Unit): Node = PropertySheetBuilder(i18n).pane(code).node
+fun properties(i18n: Localizer = RootLocalizer, code: PropertyPaneBuilderImpl.()->Unit): Pane = PropertySheetBuilder(i18n).pane(code).node
 /**
  * Provides a small DSL for building a property sheet.
  */
