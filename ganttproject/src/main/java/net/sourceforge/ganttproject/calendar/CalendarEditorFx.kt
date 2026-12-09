@@ -22,6 +22,7 @@ import biz.ganttproject.app.DialogController
 import biz.ganttproject.app.FrameStyle
 import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.dialog
+import biz.ganttproject.app.setSwingBackground
 import biz.ganttproject.core.calendar.CalendarEvent
 import javafx.beans.property.ReadOnlyObjectWrapper
 import javafx.collections.FXCollections
@@ -190,9 +191,9 @@ class CalendarEditorFx(initialEvents: Collection<CalendarEvent>, private val onC
     dialog(RootLocalizer.formatText("calendar.editor.datePickerDialog.title"), "calendar.event.add") { controller: DialogController ->
       controller.frameStyle = FrameStyle.NO_FRAME
       controller.addStyleSheet("/biz/ganttproject/app/Dialog.css")
-      controller.addStyleSheet("/biz/ganttproject/lib/MultiDatePicker.css")
       controller.addStyleClass("dlg")
       controller.setContent(picker.popupContent)
+      controller.setSwingBackground()
       controller.setupButton(ButtonType.APPLY) { button ->
         button.styleClass.add("btn-attention")
         button.text = RootLocalizer.formatText("add")

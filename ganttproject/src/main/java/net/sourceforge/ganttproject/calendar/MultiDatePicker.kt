@@ -21,6 +21,8 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 package net.sourceforge.ganttproject.calendar
 
 import biz.ganttproject.app.RootLocalizer
+import biz.ganttproject.colorFromUiManager
+import biz.ganttproject.lib.fx.vbox
 import com.sun.javafx.scene.control.DatePickerContent
 import javafx.event.EventHandler
 import javafx.geometry.Insets
@@ -31,7 +33,9 @@ import javafx.scene.control.Label
 import javafx.scene.control.skin.DatePickerSkin
 import javafx.scene.input.MouseButton
 import javafx.scene.input.MouseEvent
-import javafx.scene.layout.VBox
+import javafx.scene.layout.Background
+import javafx.scene.layout.BackgroundFill
+import javafx.scene.layout.CornerRadii
 import javafx.util.Callback
 import java.time.LocalDate
 
@@ -43,13 +47,20 @@ class MultiDatePicker : DatePicker() {
   val datePickerPopupContent get() = (skin as DatePickerSkin).popupContent as DatePickerContent
   val selectedDates: List<LocalDate> get() = selectedDatesList.toList()
   val popupContent: Node
-    get() = VBox(
-      datePickerPopupContent,
-      Label(RootLocalizer.formatText("calendar.editor.datePickerDialog.hint")).also {
-        it.styleClass.add("date-picker-hint")
-        VBox.setMargin(it, Insets(6.0, 0.0, 0.0, 0.0))
-      }
-    )
+    get() = vbox {
+      addClasses("gp-multi-date-picker")
+      addStylesheets("/biz/ganttproject/lib/MultiDatePicker.css")
+      add(datePickerPopupContent)
+      add(Label(RootLocalizer.formatText("calendar.editor.datePickerDialog.hint")).also {
+        it.styleClass.add("helpline")
+      })
+    }.also {
+      it.background = Background(
+        BackgroundFill(
+          "Panel.background".colorFromUiManager(), CornerRadii.EMPTY, Insets.EMPTY
+        )
+      )
+    }
 
   fun initialize(initDate: LocalDate) {
     value = initDate
