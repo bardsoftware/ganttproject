@@ -53,6 +53,6 @@ with open(sys.argv[1], "w", encoding="utf-8") as metadata_file:
 PY
 
 for file in "$UPDATE_ZIP" "$SIGNATURE_FILE" "$METADATA_FILE"; do
-    gsutil cp "$file" gs://dl.ganttproject.biz/updates/
+    gsutil cp "$file" gs://dl.ganttproject.biz/
     gsutil acl ch -u AllUsers:R "gs://dl.ganttproject.biz/updates/$file"
 done
