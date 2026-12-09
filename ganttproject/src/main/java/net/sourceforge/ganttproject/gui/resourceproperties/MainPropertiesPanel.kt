@@ -21,16 +21,12 @@ package net.sourceforge.ganttproject.gui.resourceproperties
 import biz.ganttproject.app.PropertySheetBuilder
 import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.i18n
-import biz.ganttproject.colorFromUiManager
 import biz.ganttproject.core.option.ObservableChoice
 import biz.ganttproject.core.option.ObservableDouble
 import biz.ganttproject.core.option.ObservableMoney
 import biz.ganttproject.core.option.ObservableString
+import biz.ganttproject.setSwingBackground
 import javafx.collections.FXCollections
-import javafx.geometry.Insets
-import javafx.scene.layout.Background
-import javafx.scene.layout.BackgroundFill
-import javafx.scene.layout.CornerRadii
 import javafx.scene.layout.StackPane
 import javafx.util.StringConverter
 import net.sourceforge.ganttproject.resource.HumanResource
@@ -57,7 +53,7 @@ class MainPropertiesPanel(private val resource: HumanResource) {
   private var onRequestFocus = {}
 
   private fun getFxNode() = StackPane().apply {
-    background = Background(BackgroundFill("Panel.background".colorFromUiManager(), CornerRadii.EMPTY, Insets.EMPTY))
+    setSwingBackground()
     val pane = PropertySheetBuilder(i18n).pane {
       stylesheet("/biz/ganttproject/task/TaskPropertiesDialog.css")
       title("section.main")

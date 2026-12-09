@@ -24,6 +24,8 @@ import java.util.Arrays;
 import java.util.Collections;
 
 import biz.ganttproject.core.option.GPOptionGroup;
+import biz.ganttproject.FxUiComponent;
+import javafx.scene.Node;
 
 import net.sourceforge.ganttproject.gui.EditableList;
 import net.sourceforge.ganttproject.language.GanttLanguage;
@@ -37,8 +39,9 @@ import net.sourceforge.ganttproject.roles.RoleSet;
  *
  * @author dbarashev (Dmitry Barashev)
  */
-public class ProjectRolesOptionPageProvider extends OptionPageProviderBase {
+public class ProjectRolesOptionPageProvider extends OptionPageProviderBase implements FxUiComponent {
   private EditableList<Role> myRolesList;
+  private ProjectRolesOptionPageFx myFxPage;
 
   public ProjectRolesOptionPageProvider() {
     super("project.roles");
@@ -94,13 +97,21 @@ public class ProjectRolesOptionPageProvider extends OptionPageProviderBase {
         GanttLanguage.getInstance().getText("resourceRole"), GanttLanguage.getInstance().getText("settingsRoles"));
   }
 
+  @Override
+  public Node buildNode() {
+    myFxPage = new ProjectRolesOptionPageFx(getProject());
+    return myFxPage.getNode();
+  }
+
   private RoleManager getRoleManager() {
     return getProject().getRoleManager();
   }
 
   @Override
   public void commit() {
-    if (myRolesList != null) {
+    if (myFxPage != null) {
+      myFxPage.commit();
+    } else if (myRolesList != null) {
       myRolesList.stopEditing();
     }
   }

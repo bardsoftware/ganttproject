@@ -45,6 +45,10 @@ class ObservableBooleanOption(
   }
 
   override fun visitPropertyPaneBuilder(builder: PropertyPaneBuilder) {
-    builder.binaryChoice(delegate as ObservableBoolean, displayOptions)
+    val property = delegate as ObservableBoolean
+    when (BooleanDisplayOptions().apply(displayOptions).editorStyle) {
+      BooleanEditorStyle.RADIO -> builder.radio(property, displayOptions)
+      else -> builder.checkbox(property, displayOptions)
+    }
   }
 }

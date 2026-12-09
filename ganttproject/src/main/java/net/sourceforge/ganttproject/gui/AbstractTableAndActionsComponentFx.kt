@@ -23,6 +23,7 @@ import biz.ganttproject.createButton
 import biz.ganttproject.lib.fx.vbox
 import javafx.collections.ListChangeListener
 import javafx.collections.ObservableList
+import javafx.geometry.Side
 import javafx.scene.control.ContentDisplay
 import javafx.scene.layout.BorderPane
 import javafx.scene.layout.HBox
@@ -67,10 +68,14 @@ interface TableActionsModel<T> {
 
 /**
  * A JavaFX/Kotlin implementation of a component consisting of a table and a set of actions.
+ *
+ * @param hasNewItemRow true if the last table row is a placeholder for adding a new item. Such a row can't be deleted,
+ *   so the "Delete" action is disabled when it is selected.
  */
 class AbstractTableAndActionsComponentFx<T>(
   private val tableRegion: Region,
-  private val model: TableActionsModel<T>
+  private val model: TableActionsModel<T>,
+  private val hasNewItemRow: Boolean = true
 ) {
   val fxComponent by lazy {
     createDefaultLayout().also {
@@ -124,7 +129,8 @@ class AbstractTableAndActionsComponentFx<T>(
     val selectedIndices = model.selectedIndices
     val isTableEnabled = !model.isDisabled
     actionAddRow.isEnabled = isTableEnabled
-    actionDeleteRow.isEnabled = isTableEnabled && selectedIndices.isNotEmpty() && !selectedIndices.contains(model.itemCount - 1)
+    val isNewItemRowSelected = hasNewItemRow && selectedIndices.contains(model.itemCount - 1)
+    actionDeleteRow.isEnabled = isTableEnabled && selectedIndices.isNotEmpty() && !isNewItemRowSelected
 
     val selectedItems = getSelectedItems()
     additionalActions.forEach { action ->
@@ -181,14 +187,23 @@ class AbstractTableAndActionsComponentFx<T>(
   }
 
   /**
-   * Creates a default layout with actions at the top and the table in the center.
+   * Creates a default layout with the table in the center and the actions above or below it.
+   *
+   * @param actionsPosition where to place the actions: Side.TOP (default) or Side.BOTTOM.
    */
-  fun createDefaultLayout(): Region {
+  fun createDefaultLayout(actionsPosition: Side = Side.TOP): Region {
     return BorderPane().apply {
-      top = vbox {
-        add(getActionsComponent())
-        add(HBox().also { it.styleClass.add("medskip") })
-        center = tableRegion
+      center = tableRegion
+      when (actionsPosition) {
+        Side.BOTTOM -> bottom = vbox {
+          add(HBox().also { it.styleClass.add("medskip") })
+          add(getActionsComponent())
+        }
+        Side.TOP -> top = vbox {
+          add(getActionsComponent())
+          add(HBox().also { it.styleClass.add("medskip") })
+        }
+        else -> error("Unsupported actions position: $actionsPosition")
       }
     }
   }
