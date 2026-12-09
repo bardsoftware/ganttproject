@@ -20,14 +20,18 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 
 package net.sourceforge.ganttproject.calendar
 
+import biz.ganttproject.app.RootLocalizer
 import com.sun.javafx.scene.control.DatePickerContent
 import javafx.event.EventHandler
+import javafx.geometry.Insets
 import javafx.scene.Node
 import javafx.scene.control.DateCell
 import javafx.scene.control.DatePicker
+import javafx.scene.control.Label
 import javafx.scene.control.skin.DatePickerSkin
 import javafx.scene.input.MouseButton
 import javafx.scene.input.MouseEvent
+import javafx.scene.layout.VBox
 import javafx.util.Callback
 import java.time.LocalDate
 
@@ -36,9 +40,16 @@ class MultiDatePicker : DatePicker() {
   private val selectedDatesList = mutableListOf<LocalDate>()
   private var lastSelectedDate: LocalDate? = null
 
+  val datePickerPopupContent get() = (skin as DatePickerSkin).popupContent as DatePickerContent
   val selectedDates: List<LocalDate> get() = selectedDatesList.toList()
   val popupContent: Node
-    get() = (skin as DatePickerSkin).popupContent
+    get() = VBox(
+      datePickerPopupContent,
+      Label(RootLocalizer.formatText("calendar.editor.datePickerDialog.hint")).also {
+        it.styleClass.add("date-picker-hint")
+        VBox.setMargin(it, Insets(6.0, 0.0, 0.0, 0.0))
+      }
+    )
 
   fun initialize(initDate: LocalDate) {
     value = initDate
@@ -67,8 +78,7 @@ class MultiDatePicker : DatePicker() {
           lastSelectedDate = value
         }
       }
-      val datePickerContent = popupContent as DatePickerContent
-      datePickerContent.updateDayCells()
+      datePickerPopupContent.updateDayCells()
       clickEvent.consume()
     }
     dayCellFactory = Callback {

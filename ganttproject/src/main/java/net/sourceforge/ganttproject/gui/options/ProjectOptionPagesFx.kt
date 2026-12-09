@@ -53,9 +53,9 @@ import net.sourceforge.ganttproject.task.algorithm.AlgorithmException
 import net.sourceforge.ganttproject.task.algorithm.ShiftTaskTreeAlgorithm
 import net.sourceforge.ganttproject.task.dependency.TaskDependencyException
 import net.sourceforge.ganttproject.util.BrowserControl
+import org.w3c.util.DateParser
 import java.text.MessageFormat
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.*
 import javax.swing.SwingUtilities
 
@@ -542,8 +542,8 @@ class ProjectCalendarOptionPageFx(private val project: IGanttProject, private va
     ) else ""
   }
 
-  private fun LocalDate.toDate(): Date = Date.from(atStartOfDay(ZoneId.systemDefault()).toInstant())
-  private fun Date.toLocalDate(): LocalDate = toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+  private fun LocalDate.toDate(): Date = DateParser.toJavaDate(this)
+  private fun Date.toLocalDate(): LocalDate = DateParser.toLocalDate(this)
 
   private fun sameEvents(first: Collection<CalendarEvent>, second: Collection<CalendarEvent>): Boolean {
     return first.size == second.size && first.all { event ->

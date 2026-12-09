@@ -2,6 +2,10 @@
 @import "../app/theme";
 
 
+.date-picker-hint {
+  -fx-text-fill: $gp-dark-gray;
+}
+
 .date-picker-popup {
    -fx-effect: none;
    .left-button, .right-button, .left-arrow, .right-arrow {

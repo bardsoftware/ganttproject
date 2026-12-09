@@ -136,21 +136,27 @@ class OptionPageUi(
   }
 
   /**
-   * Resizes the dialog window to the preferred size of its contents, keeping it within the screen.
+   * Grows the dialog window to the preferred size of its contents, keeping it within the screen.
+   * The window is never made smaller than it currently is, so switching to a shorter page does not
+   * shrink it and does not discard the size that the user has set.
    */
   fun fitWindowToContent() {
     val window = borderPane.scene?.window ?: return
     val dialogPane = generateSequence(borderPane.parent) { it.parent }.filterIsInstance<DialogPane>().firstOrNull()
       ?: return
     // These may be pinned by the dialog controller or by the restored window bounds, and they would prevent
-    // the window from shrinking.
+    // the window from growing.
     dialogPane.minWidth = Region.USE_COMPUTED_SIZE
     dialogPane.prefWidth = Region.USE_COMPUTED_SIZE
     dialogPane.prefHeight = Region.USE_COMPUTED_SIZE
     (dialogPane as? DialogPaneExt)?.buttonBar?.minWidth = Region.USE_PREF_SIZE
     dialogPane.applyCss()
     dialogPane.layout()
+    val previousWidth = window.width
+    val previousHeight = window.height
     window.sizeToScene()
+    window.width = max(previousWidth, window.width)
+    window.height = max(previousHeight, window.height)
 
     val screen = Screen.getScreensForRectangle(window.x, window.y, window.width, window.height).firstOrNull()
       ?: Screen.getPrimary()

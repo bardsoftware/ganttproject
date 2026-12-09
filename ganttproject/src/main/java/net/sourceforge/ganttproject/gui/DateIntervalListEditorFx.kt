@@ -29,8 +29,8 @@ import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import net.sourceforge.ganttproject.calendar.MultiDatePicker
 import net.sourceforge.ganttproject.language.GanttLanguage
+import org.w3c.util.DateParser
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.*
 import kotlin.collections.toTypedArray
 
@@ -146,8 +146,8 @@ fun showDatePicker(addInterval: (DateInterval)->Unit) {
       button.setOnAction {
         val selectedDates = multiDatePicker.selectedDates
         if (selectedDates.isNotEmpty()) {
-          val start = Date.from(selectedDates.first().atStartOfDay(ZoneId.systemDefault()).toInstant())
-          val end = Date.from(selectedDates.last().atStartOfDay(ZoneId.systemDefault()).toInstant())
+          val start = DateParser.toJavaDate(selectedDates.first())
+          val end = DateParser.toJavaDate(selectedDates.last())
           addInterval(DateInterval.createFromVisibleDates(start, end))
         }
         controller.hide()
