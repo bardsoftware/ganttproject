@@ -54,5 +54,5 @@ PY
 
 for file in "$UPDATE_ZIP" "$SIGNATURE_FILE" "$METADATA_FILE"; do
     gsutil cp "$file" gs://dl.ganttproject.biz/
-    gsutil acl ch -u AllUsers:R "gs://dl.ganttproject.biz/updates/$file"
+    gsutil acl ch -u AllUsers:R "gs://dl.ganttproject.biz/$file"
 done
