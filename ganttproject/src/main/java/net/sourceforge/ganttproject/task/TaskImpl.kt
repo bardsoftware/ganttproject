@@ -27,6 +27,7 @@ import net.sourceforge.ganttproject.GPLogger
 import net.sourceforge.ganttproject.storage.ProjectDatabase
 import net.sourceforge.ganttproject.storage.ProjectDatabaseException
 import net.sourceforge.ganttproject.task.algorithm.ShiftTaskTreeAlgorithm
+import net.sourceforge.ganttproject.task.algorithm.effortDrivenDurationDays
 import java.awt.Color
 import java.math.BigDecimal
 
@@ -193,6 +194,7 @@ internal open class MutatorImpl(
       throw IllegalStateException("Mutator for task ${taskImpl.taskID} is commiting twice")
     }
     var hasActualDatesChange = false
+    deriveDurationFromEffort()
     try {
       milestoneChange.ifChanged {
         taskImpl.isMilestone = it
@@ -314,6 +316,34 @@ internal open class MutatorImpl(
       val oldStart: GanttCalendar = myStartChange.oldValue
       val oldEnd: GanttCalendar = myEndChange.oldValue!!
       myManager.fireTaskScheduleChanged(taskImpl, oldStart, oldEnd)
+    }
+  }
+
+  /**
+   * The duration of an effort driven task follows from its effort and assignments, so it is set here, in the same
+   * commit and thus in the same undo step as the change which asked for it. A duration set by hand is replaced, and
+   * so is the duration which a moved start would leave behind, because it keeps the end where it was. An end set by
+   * hand is taken back for the same reason: the end follows from the start and the derived duration.
+   */
+  private fun deriveDurationFromEffort() {
+    if (!(effortChange.hasChange() || effortDrivenChange.hasChange() || myDurationChange.hasChange() || myStartChange.hasChange() || myEndChange.hasChange())) {
+      return
+    }
+    val isMilestone = milestoneChange.newValueOrElse { taskImpl.isMilestone }
+    if (!effortDrivenChange.newValueOrElse { taskImpl.isEffortDriven } || isMilestone || taskImpl.isSupertask) {
+      return
+    }
+    val effort = effortChange.newValueOrElse { EffortValue(taskImpl.effort) }.effort
+    effortDrivenDurationDays(effort, taskImpl.assignments)?.let {
+      // Drop what was asked for, then ask for the derived duration the usual way, which moves the end along.
+      myDurationChange.clear()
+      myEndChange.clear()
+      val length = myManager.createLength(it)
+      setDuration(length)
+      if (myStartChange.hasChange() && !myEndChange.hasChange()) {
+        // The derived duration may be the stored one, which setDuration takes for no change and leaves the end alone.
+        setEnd(CalendarFactory.createGanttCalendar(taskImpl.shiftDate(getStart().time, length)))
+      }
     }
   }
 
