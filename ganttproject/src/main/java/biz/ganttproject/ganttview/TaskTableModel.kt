@@ -69,6 +69,7 @@ class TaskTableModel(private val customColumnsManager: CustomPropertyManager): T
       TaskDefaultColumn.IS_CRITICAL    -> t.isCritical
       TaskDefaultColumn.EFFORT         -> t.effort?.toDays()
       TaskDefaultColumn.EFFORT_DRIVEN  -> t.isEffortDriven
+      TaskDefaultColumn.TOTAL_FLOAT    -> t.totalFloat
       else -> {
         null
       }

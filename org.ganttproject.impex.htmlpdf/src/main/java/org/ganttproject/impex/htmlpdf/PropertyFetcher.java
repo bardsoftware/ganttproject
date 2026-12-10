@@ -66,6 +66,9 @@ public class PropertyFetcher {
     id2value.put(TaskDefaultColumn.ID.getStub().getID(), String.valueOf(t.getTaskID()));
     id2value.put(TaskDefaultColumn.COST.getStub().getID(), InternationalizationKt.getNumberFormat().format(t.getCost().getValue()));
     id2value.put(TaskDefaultColumn.COLOR.getStub().getID(), ColorOption.Util.INSTANCE.getColor(t.getColor()));
+    if (t.getTotalFloat() != null) {
+      id2value.put(TaskDefaultColumn.TOTAL_FLOAT.getStub().getID(), String.valueOf(t.getTotalFloat()));
+    }
 
     CustomColumnsValues customValues = t.getCustomValues();
     for (CustomPropertyDefinition def : myProject.getTaskCustomColumnManager().getDefinitions()) {

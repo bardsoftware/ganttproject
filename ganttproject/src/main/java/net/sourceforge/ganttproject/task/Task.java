@@ -197,6 +197,12 @@ public interface Task extends MutableTask, IdentifiableRow {
 
   boolean isCritical();
 
+  /**
+   * @return how many working days this task can slip without moving the project end,
+   *         or null when the critical path is not calculated
+   */
+  Integer getTotalFloat();
+
   GanttCalendar getThird();
 
   int getThirdDateConstraint();

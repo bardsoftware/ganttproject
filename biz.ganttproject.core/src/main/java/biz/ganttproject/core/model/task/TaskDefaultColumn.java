@@ -57,7 +57,8 @@ public enum TaskDefaultColumn implements BuiltinColumn {
   EARLIEST_BEGIN(new ColumnList.ColumnStub("tpd17", null, false, -1, 75), GregorianCalendar.class, "earliestBegin", Functions.ALWAYS_EDITABLE, false),
   IS_CRITICAL(new ColumnList.ColumnStub("tpd18", null, false, -1, 20), Boolean.class, "tableColIsCritical", Functions.NOT_EDITABLE, false),
   EFFORT(new ColumnList.ColumnStub("tpd19", null, false, -1, 50), BigDecimal.class, "tableColEffort"),
-  EFFORT_DRIVEN(new ColumnList.ColumnStub("tpd20", null, false, -1, 20), Boolean.class, "tableColEffortDriven");
+  EFFORT_DRIVEN(new ColumnList.ColumnStub("tpd20", null, false, -1, 20), Boolean.class, "tableColEffortDriven"),
+  TOTAL_FLOAT(new ColumnList.ColumnStub("tpd27", null, false, -1, 50), Integer.class, "tableColTotalFloat", Functions.NOT_EDITABLE, false);
 
   private final boolean myIsIconified;
 

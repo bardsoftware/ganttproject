@@ -19,8 +19,16 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 package net.sourceforge.ganttproject.test.task;
 
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+
+import biz.ganttproject.core.calendar.GPCalendar;
+import biz.ganttproject.core.calendar.WeekendCalendarImpl;
+import net.sourceforge.ganttproject.TestSetupHelper;
+import net.sourceforge.ganttproject.task.event.TaskListenerAdapter;
+import net.sourceforge.ganttproject.task.event.TaskPropertyEvent;
 
 import net.sourceforge.ganttproject.task.Task;
 import net.sourceforge.ganttproject.task.TaskManager;
@@ -226,4 +234,77 @@ public class TestCriticalPath extends TaskTestCase {
         assertTrue(tester.criticalTasks.contains(tester.t2));
     }
 
+    public void testTotalFloatOfShorterPath() throws Exception {
+        Task t1 = createTask();
+        Task t2 = createTask();
+        Task t3 = createTask();
+        Task t4 = createTask();
+        Task t5 = createTask();
+        createDependency(t4, t3);
+        createDependency(t3, t2);
+        createDependency(t2, t1);
+        createDependency(t4, t5);
+        createDependency(t5, t1);
+        Map<Task, Integer> totalFloat = getTaskManager().getAlgorithmCollection().getCriticalPathAlgorithm().calculate().totalFloat();
+        assertEquals(Integer.valueOf(0), totalFloat.get(t1));
+        assertEquals(Integer.valueOf(0), totalFloat.get(t2));
+        assertEquals(Integer.valueOf(0), totalFloat.get(t3));
+        assertEquals(Integer.valueOf(0), totalFloat.get(t4));
+        // t5 is one day shorter than the t2-t3 chain it runs alongside
+        assertEquals(Integer.valueOf(1), totalFloat.get(t5));
+    }
+
+    public void testTotalFloatCountsWorkingDaysOnly() throws Exception {
+        WeekendCalendarImpl calendar = new WeekendCalendarImpl();
+        calendar.setWeekDayType(Calendar.SATURDAY, GPCalendar.DayType.WEEKEND);
+        calendar.setWeekDayType(Calendar.SUNDAY, GPCalendar.DayType.WEEKEND);
+        setTaskManager(TestSetupHelper.newTaskManagerBuilder().withCalendar(calendar).build());
+
+        // Both start on Friday. The long task runs Fri, Mon, Tue, so the short one can slip
+        // to Tuesday: 2 working days, although 4 calendar days.
+        Task shortTask = createTask(TestSetupHelper.newFriday(), 1);
+        Task longTask = createTask(TestSetupHelper.newFriday(), 3);
+        Map<Task, Integer> totalFloat = getTaskManager().getAlgorithmCollection().getCriticalPathAlgorithm().calculate().totalFloat();
+        assertEquals(Integer.valueOf(0), totalFloat.get(longTask));
+        assertEquals(Integer.valueOf(2), totalFloat.get(shortTask));
+    }
+
+    public void testTotalFloatIsSetOnTasksOnlyWhenCriticalPathIsOn() throws Exception {
+        TaskManager mgr = getTaskManager();
+        Task t1 = createTask();
+        Task t2 = createTask();
+        Task t3 = createTask();
+        createDependency(t2, t1);
+        createDependency(t3, t1);
+        t2.setDuration(mgr.createLength(3));
+
+        mgr.getAlgorithmCollection().getCriticalPathAlgorithm().setEnabled(true);
+        mgr.processCriticalPath(mgr.getRootTask());
+        assertEquals(Integer.valueOf(0), t2.getTotalFloat());
+        assertEquals(Integer.valueOf(2), t3.getTotalFloat());
+
+        mgr.getAlgorithmCollection().getCriticalPathAlgorithm().setEnabled(false);
+        mgr.processCriticalPath(mgr.getRootTask());
+        assertNull(t2.getTotalFloat());
+        assertNull(t3.getTotalFloat());
+    }
+
+    public void testRecalculationWithoutChangesFiresNoPropertyEvents() throws Exception {
+        TaskManager mgr = getTaskManager();
+        Task t1 = createTask();
+        Task t2 = createTask();
+        createDependency(t2, t1);
+        mgr.getAlgorithmCollection().getCriticalPathAlgorithm().setEnabled(true);
+        mgr.processCriticalPath(mgr.getRootTask());
+
+        final int[] eventCount = {0};
+        mgr.addTaskListener(new TaskListenerAdapter() {
+            @Override
+            public void taskPropertiesChanged(TaskPropertyEvent e) {
+                eventCount[0]++;
+            }
+        });
+        mgr.processCriticalPath(mgr.getRootTask());
+        assertEquals(0, eventCount[0]);
+    }
 }
