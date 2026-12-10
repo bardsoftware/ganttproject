@@ -105,7 +105,7 @@ interface PropertyPaneBuilder {
   /**
    * Adds a color editor for the given property.
    */
-  fun color(property: ObservableColor)
+  fun color(property: ObservableColor, options: (ColorDisplayOptions.() -> Unit)? = null)
 
   fun text(property: ObservableString, optionValues: (TextDisplayOptions.() -> Unit)? = null)
 
@@ -192,6 +192,11 @@ data class DropdownDisplayOptions<E>(
   var cellFactory: ((ListCell<Pair<E, String>>, Pair<E, String>) -> Node)? = null,
   var value2string: ((E) -> String)? = null
 ) : PropertyDisplayOptions<E>()
+
+/**
+ * Options for displaying color pickers in a property pane.
+ */
+class ColorDisplayOptions : PropertyDisplayOptions<biz.ganttproject.core.chart.render.Style.Color?>()
 
 /**
  * Options for displaying radio button groups in a property pane.
