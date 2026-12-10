@@ -191,6 +191,12 @@ public class XmlSerializer extends SaverBase {
         textElement("outline-number", myAttrs,
             Joiner.on('.').join(t.getManager().getTaskHierarchy().getOutlinePath(t)), handler);
 
+        if (t.getTotalFloat() != null) {
+          addAttribute("id", TaskDefaultColumn.TOTAL_FLOAT.getStub().getID(), myAttrs);
+          addAttribute("alignment", "right", myAttrs);
+          textElement("total-float", myAttrs, String.valueOf(t.getTotalFloat()), handler);
+        }
+
         final List<Document> attachments = t.getAttachments();
         for (int i = 0; i < attachments.size(); i++) {
           Document nextAttachment = attachments.get(i);

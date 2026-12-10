@@ -55,6 +55,7 @@ class DefaultTaskColumnFormatter(private val localizer: Localizer) {
         TaskDefaultColumn.IS_CRITICAL -> null
         TaskDefaultColumn.EFFORT -> task.effort?.let { getNumberFormat().format(it.toDays()) }
         TaskDefaultColumn.EFFORT_DRIVEN -> null
+        TaskDefaultColumn.TOTAL_FLOAT -> task.totalFloat?.let { " [ $it ${localizer.formatText("days")} ] " }
       }
     } ?: run {
       if (columnId == "taskDates") {

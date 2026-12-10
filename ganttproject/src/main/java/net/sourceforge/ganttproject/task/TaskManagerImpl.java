@@ -935,11 +935,13 @@ public class TaskManagerImpl implements TaskManager {
           e.printStackTrace(System.err);
         }
       }
-      Task[] tasks = myAlgorithmCollection.getCriticalPathAlgorithm().getCriticalTasks();
-      resetCriticalPath();
-      for (Task task : tasks) {
+      var result = myAlgorithmCollection.getCriticalPathAlgorithm().calculate();
+      Set<Task> criticalTasks = new HashSet<>(Arrays.asList(result.criticalTasks()));
+      // One mutator per task, so that events fire only for the tasks whose values have actually changed.
+      for (Task task : getTasks()) {
         var mutator = task.createMutator();
-        mutator.setCritical(true);
+        mutator.setCritical(criticalTasks.contains(task));
+        mutator.setTotalFloat(result.totalFloat().get(task));
         mutator.commit();
       }
     } else {
@@ -952,6 +954,7 @@ public class TaskManagerImpl implements TaskManager {
     for (Task t : allTasks) {
       var mutator = t.createMutator();
       mutator.setCritical(false);
+      mutator.setTotalFloat(null);
       mutator.commit();
     }
   }
