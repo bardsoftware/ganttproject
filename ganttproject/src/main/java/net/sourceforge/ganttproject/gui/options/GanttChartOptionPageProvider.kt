@@ -19,26 +19,37 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 package net.sourceforge.ganttproject.gui.options
 
 import biz.ganttproject.FxUiComponent
-import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.i18n
 import biz.ganttproject.core.option.GPOptionGroup
 import javafx.scene.Node
-import java.util.*
 import javax.swing.SwingUtilities
 
 class GanttChartOptionPageProvider : OptionPageProviderBase("ganttChart"), FxUiComponent {
+  // The page built in the currently open settings dialog, if the user opened this page there.
+  private var page: OptionGroupsPageFx? = null
+
   override fun getOptionGroups(): Array<GPOptionGroup> {
     return uiFacade.getGanttChart().getOptionGroups()
   }
 
   override fun buildNode(): Node {
-    return OptionGroupsPageFx(optionGroups.toList(), chartOptionsLocalizer).node
+    return OptionGroupsPageFx(optionGroups.toList(), chartOptionsLocalizer).also { page = it }.node
   }
 
   override fun commit() {
-    // The page writes the option values on the Swing thread, and committing the groups repaints the chart,
-    // so the groups are committed on the Swing thread after the values are written.
+    page = null
+    // Committing the groups repaints the chart, which must happen on the Swing thread.
     SwingUtilities.invokeLater(Runnable { super.commit() })
+  }
+
+  override fun rollback() {
+    val page = this.page ?: return
+    this.page = null
+    SwingUtilities.invokeLater(Runnable {
+      page.restore()
+      // Repaint the chart with the restored values.
+      super.commit()
+    })
   }
 }
 

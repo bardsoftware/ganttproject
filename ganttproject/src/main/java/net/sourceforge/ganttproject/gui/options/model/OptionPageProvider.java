@@ -37,5 +37,10 @@ public interface OptionPageProvider {
 
   void commit();
 
+  /**
+   * Called when the settings dialog is closed without applying the changes.
+   */
+  default void rollback() {}
+
   void setActive(boolean isActive);
 }

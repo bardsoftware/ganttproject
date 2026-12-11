@@ -37,10 +37,25 @@ import javafx.scene.layout.Pane
  * Swing combo box, see [EnumerationOptionComboBoxModel.createGroupValueLocalizer].
  *
  * The editors write the values into the options immediately, as the Swing page does, and the owner of the page
- * is expected to commit the option groups. The values are written on the Swing thread, because the option
- * listeners update the charts.
+ * is expected to commit the option groups. Since GPOptionGroup.rollback does nothing, the page remembers the option
+ * values it was created with, and the owner calls [restore] if the user cancels.
  */
 class OptionGroupsPageFx(groups: List<GPOptionGroup>, i18n: Localizer) {
+  @Suppress("UNCHECKED_CAST")
+  private val initialValues: List<Pair<GPOption<Any?>, Any?>> =
+    groups.flatMap { it.options.toList() }.distinct().map { (it as GPOption<Any?>) to it.value }
+
+  /**
+   * Writes the values the options had when this page was created back into the options. This fires the option
+   * change listeners, so the owner should call it on the Swing thread.
+   */
+  fun restore() {
+    initialValues.forEach { (option, value) ->
+      if (option.value != value) {
+        option.value = value
+      }
+    }
+  }
 
   val node: Pane = properties(GroupLabelLocalizer(groups, i18n)) {
     var isFirstGroup = true
