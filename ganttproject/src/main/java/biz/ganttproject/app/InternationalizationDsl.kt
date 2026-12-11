@@ -25,6 +25,7 @@ typealias LocalizerBuilderFn = LocalizerBuilder.()->Unit
 class LocalizerBuilder(var currentLocalizer: Localizer = DummyLocalizer) {
   fun build() = currentLocalizer
 
+  fun base() = default(true)
   fun default(withFallback: Boolean = true) {
     currentLocalizer = if (withFallback) {
       RootLocalizer

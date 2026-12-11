@@ -180,8 +180,20 @@ class SettingsDialogFx @JvmOverloads constructor(
         newItemFactory = { null },
         ourLocalizer
       )
+      var isApplied = false
       dialogModel.btnApplyController.onAction = {
+        isApplied = true
         listItems.forEach { it.provider?.commit() }
+      }
+      // The dialog may be closed with Cancel, Escape or the window close button, and the providers
+      // need to roll back the changes in all these cases. The dialog button closes the dialog before its own
+      // action handler runs, so we check whether Apply was clicked after the click is processed.
+      dialogApi.onClosed = {
+        Platform.runLater {
+          if (!isApplied) {
+            listItems.forEach { it.provider?.rollback() }
+          }
+        }
       }
 
 

@@ -22,6 +22,8 @@ import kotlin.Unit;
 import kotlin.jvm.functions.Function1;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Objects;
+
 public class DefaultBooleanOption extends GPAbstractOption<Boolean> implements BooleanOption, GPObservable<Boolean> {
 
   public DefaultBooleanOption(String id) {
@@ -71,5 +73,29 @@ public class DefaultBooleanOption extends GPAbstractOption<Boolean> implements B
     super.addChangeValueListener(event -> {
       watcher.invoke(new ObservableEvent<>((Boolean) event.getOldValue(), (Boolean) event.getNewValue(), event.getTriggerID()));
     });
+  }
+
+  @Override
+  public void visitPropertyPaneBuilder(PropertyPaneBuilder builder) {
+    ObservableBoolean observableBoolean = new ObservableBoolean(getID(), isChecked());
+
+    // Sync changes from the observable property to the option.
+    observableBoolean.addWatcher(event -> {
+      if (!Objects.equals(getValue(), event.getNewValue())) {
+        setValue(event.getNewValue(), event.getTrigger());
+      }
+      return Unit.INSTANCE;
+    });
+
+    // Sync changes from the option to the observable property.
+    // TODO(dbarashev): this listener is never removed, same as in DefaultColorOption.
+    addChangeValueListener(event -> {
+      Boolean newValue = Boolean.TRUE.equals(event.getNewValue());
+      if (!Objects.equals(observableBoolean.getValue(), newValue)) {
+        observableBoolean.set(newValue, event.getTriggerID());
+      }
+    });
+
+    builder.checkbox(observableBoolean, null);
   }
 }
