@@ -47,11 +47,5 @@ class GanttChartOptionPageProvider : OptionPageProviderBase("ganttChart"), FxUiC
  */
 val chartOptionsLocalizer = i18n {
   default()
-  map(mapOf(
-    "dependencyDefaultHardness.label" to "hardness"
-  ), fallbackBuilder = {
-    default()
-    prefix("option")
-  }
-  )
+  prefix("option")
 }

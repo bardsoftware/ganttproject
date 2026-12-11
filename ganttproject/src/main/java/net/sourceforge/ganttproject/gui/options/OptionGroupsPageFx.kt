@@ -18,35 +18,31 @@
  */
 package net.sourceforge.ganttproject.gui.options
 
-import biz.ganttproject.FXUtil
+import biz.ganttproject.app.LocalizedString
 import biz.ganttproject.app.Localizer
-import biz.ganttproject.app.PropertyPaneBuilderImpl
 import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.properties
-import biz.ganttproject.core.chart.render.Style
-import biz.ganttproject.core.option.*
-import javafx.application.Platform
-import javafx.scene.control.Label
+import biz.ganttproject.core.option.EnumerationOption
+import biz.ganttproject.core.option.GPOption
+import biz.ganttproject.core.option.GPOptionGroup
 import javafx.scene.layout.Pane
-import net.sourceforge.ganttproject.GPLogger
-import net.sourceforge.ganttproject.language.GanttLanguage
-import javax.swing.SwingUtilities
-import java.awt.Color as AwtColor
 
 /**
  * JavaFX replacement of the Swing page that [OptionsPageBuilder] builds from option groups.
  *
- * Each group with at least one visible option becomes a titled section, and each option gets an editor that
- * matches its type. Labels are localized the same way as in the Swing page, including the custom keys
- * registered in the groups.
+ * Each group with at least one visible option becomes a section, titled if the group is titled, and each option
+ * gets an editor that matches its type. Labels are localized the same way as in the Swing page: the custom keys
+ * that the groups register with [GPOptionGroup.setI18Nkey] and the group-qualified keys option.<groupId>.<optionId>.label
+ * take precedence over the given localizer. Enumeration values without a value localizer are localized as in the
+ * Swing combo box, see [EnumerationOptionComboBoxModel.createGroupValueLocalizer].
  *
  * The editors write the values into the options immediately, as the Swing page does, and the owner of the page
  * is expected to commit the option groups. The values are written on the Swing thread, because the option
  * listeners update the charts.
  */
-class OptionGroupsPageFx(private val groups: List<GPOptionGroup>, i18n: Localizer) {
+class OptionGroupsPageFx(groups: List<GPOptionGroup>, i18n: Localizer) {
 
-  val node: Pane = properties(i18n) {
+  val node: Pane = properties(GroupLabelLocalizer(groups, i18n)) {
     var isFirstGroup = true
     groups.forEach { group ->
       val options = group.options.filter { it.hasUi() }
@@ -61,8 +57,37 @@ class OptionGroupsPageFx(private val groups: List<GPOptionGroup>, i18n: Localize
         title(OptionsPageBuilder.I18N.getOptionGroupLabel(group))
       }
       options.forEach {
+        if (it is EnumerationOption && it.valueLocalizer == null) {
+          // The editor reads the value localizer from the option, so we install the same localizer that the
+          // Swing combo box would use.
+          it.valueLocalizer = EnumerationOptionComboBoxModel.createGroupValueLocalizer(group)
+        }
         it.visitPropertyPaneBuilder(this)
       }
     }
+  }
+}
+
+/**
+ * The property sheet searches for option labels by key <optionId>.label. This localizer resolves such keys
+ * the same way as [OptionsPageBuilder.I18N.getOptionLabel] does: first the group-qualified key
+ * option.<groupId>.<optionId>.label, then the custom key that the group registers for the canonical key
+ * option.<optionId>.label. If neither is found, or the key is not an option label, it delegates to [delegate].
+ */
+private class GroupLabelLocalizer(groups: List<GPOptionGroup>, private val delegate: Localizer) : Localizer {
+  private val labelKey2option: Map<String, Pair<GPOptionGroup, GPOption<*>>> =
+    groups.flatMap { group -> group.options.map { option -> "${option.id}.label" to (group to option) } }.toMap()
+
+  override fun create(key: String) = LocalizedString(key, this)
+
+  override fun formatTextOrNull(key: String, vararg args: Any): String? {
+    val groupLabel = labelKey2option[key]?.let { (group, option) ->
+      val keyWithGroup = "option.${group.id}.${option.id}.label"
+      RootLocalizer.formatTextOrNull(group.getI18Nkey(keyWithGroup) ?: keyWithGroup)
+        ?: group.getI18Nkey(OptionsPageBuilder.I18N.getCanonicalOptionLabelKey(option))?.let {
+          RootLocalizer.formatTextOrNull(it)
+        }
+    }
+    return groupLabel ?: delegate.formatTextOrNull(key, *args)
   }
 }
