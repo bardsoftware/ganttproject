@@ -156,6 +156,18 @@ public interface UIFacade {
 
   GPOptionGroup[] getOptions();
 
+  /**
+   * @return the look and feel options: look and feel, fonts, table row padding and screen DPI. This group is one of
+   *   those returned by {@link #getOptions()}.
+   */
+  GPOptionGroup getAppearanceOptions();
+
+  /**
+   * @return the localization options: language and date format. This group is one of those returned by
+   *   {@link #getOptions()}.
+   */
+  GPOptionGroup getLocalizationOptions();
+
   void addOnUpdateComponentTreeUi(Runnable callback);
 
   Barrier<Boolean> quitApplication(boolean withSystemExit);

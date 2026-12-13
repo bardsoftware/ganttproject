@@ -18,67 +18,31 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 package net.sourceforge.ganttproject.gui.options;
 
-import biz.ganttproject.core.option.ChangeValueEvent;
-import biz.ganttproject.core.option.ChangeValueListener;
 import biz.ganttproject.core.option.GPOptionGroup;
-import com.google.common.base.Joiner;
-import com.google.common.base.Strings;
-import com.google.common.collect.Lists;
-import net.sourceforge.ganttproject.GPLogger;
-import net.sourceforge.ganttproject.IGanttProject;
-import net.sourceforge.ganttproject.gui.NotificationManager;
-import net.sourceforge.ganttproject.gui.UIFacade;
-import net.sourceforge.ganttproject.gui.UIUtil;
-import net.sourceforge.ganttproject.language.GanttLanguage;
-import net.sourceforge.ganttproject.util.collect.Pair;
 
-import javax.swing.*;
-import java.awt.*;
-import java.io.File;
-import java.io.IOException;
-import java.net.URISyntaxException;
-import java.net.URL;
-import java.nio.file.Files;
-import java.text.DateFormat;
+import java.awt.Component;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 
+/**
+ * The "Application UI" page with the application options that have no page of their own: the logo and the
+ * local storage options. The look and feel options and the localization options are shown on JavaFX pages,
+ * see {@link AppearanceOptionPageProvider} and {@link LocalizationOptionPageProvider}.
+ */
 public class InterfaceOptionPageProvider extends OptionPageProviderBase {
   public static final String ID = "ui.general";
-  private JEditorPane myLabel;
 
   public InterfaceOptionPageProvider() {
     super(ID);
   }
 
   @Override
-  public void init(IGanttProject project, final UIFacade uiFacade) {
-    super.init(project, uiFacade);
-    uiFacade.getLanguageOption().addChangeValueListener(new ChangeValueListener() {
-      @Override
-      public void changeValue(ChangeValueEvent event) {
-        Locale selectedLocale = uiFacade.getLanguageOption().getSelectedValue();
-        if (selectedLocale != null && "gl".equals(selectedLocale.getLanguage().toLowerCase()) && myLabel != null) {
-          Pair<Boolean, File> localeTest = checkLocale(selectedLocale);
-          if (!localeTest.first() && localeTest.second() != null) {
-            GanttLanguage i18n = GanttLanguage.getInstance();
-            myLabel.setVisible(true);
-            myLabel.setText(i18n.formatText("optionPage.ui.general.localeInstallText",
-                i18n.getText("optionPage.ui.general.localeInstallUrl"), localeTest.second().getAbsolutePath()));
-          }
-        } else if (myLabel != null && myLabel.isVisible()) {
-          myLabel.setVisible(false);
-        }
-      }
-    });
-  }
-
-
-  @Override
   public GPOptionGroup[] getOptionGroups() {
-    List<GPOptionGroup> groups = Lists.newArrayList();
-    groups.addAll(Arrays.asList(getUiFacade().getOptions()));
+    var uiFacade = getUiFacade();
+    List<GPOptionGroup> groups = new ArrayList<>(Arrays.stream(uiFacade.getOptions())
+        .filter(group -> group != uiFacade.getAppearanceOptions() && group != uiFacade.getLocalizationOptions())
+        .toList());
     groups.add(getProject().getDocumentManager().getLocalStorageOptions());
     return groups.toArray(new GPOptionGroup[0]);
   }
@@ -92,73 +56,6 @@ public class InterfaceOptionPageProvider extends OptionPageProviderBase {
   public Component buildPageComponent() {
     OptionsPageBuilder builder = new OptionsPageBuilder();
     builder.setUiFacade(getUiFacade());
-    Component component = builder.buildPage(getOptionGroups(), getPageID());
-    myLabel = UIUtil.createHtmlPane("", NotificationManager.DEFAULT_HYPERLINK_LISTENER);
-    myLabel.setBorder(BorderFactory.createEmptyBorder());
-    myLabel.setVisible(false);
-
-    JPanel wrapper = new JPanel(new BorderLayout());
-    wrapper.add(component, BorderLayout.NORTH);
-    wrapper.add(myLabel, BorderLayout.SOUTH);
-    return wrapper;
-  }
-
-  private static Pair<Boolean, File> checkLocale(Locale l) {
-    if (Arrays.asList(DateFormat.getAvailableLocales()).contains(l)) {
-      return Pair.create(Boolean.TRUE, null);
-    }
-    File extDir = getExtDir();
-    if (!extDir.exists()) {
-      return Pair.create(Boolean.FALSE, null);
-    }
-    if (!extDir.isDirectory()) {
-      return Pair.create(Boolean.FALSE, null);
-    }
-    if (extDir.canWrite()) {
-      GPLogger.logToLogger("Java extensions directory " + extDir + " is writable");
-      URL libUrl = InterfaceOptionPageProvider.class.getResource("lib");
-      if (libUrl != null) {
-        try {
-          File galicianLocaleJar = new File(new File(libUrl.toURI()), "javagalician.jar");
-          File targetJar = new File(extDir, galicianLocaleJar.getName());
-          GPLogger.logToLogger("Locale extension " + galicianLocaleJar);
-          if (galicianLocaleJar.exists() && !targetJar.exists()) {
-            GPLogger.logToLogger("Exists. Installing now");
-            Files.copy(galicianLocaleJar.toPath(), extDir.toPath());
-            return Pair.create(Boolean.TRUE, extDir);
-          }
-        } catch (IOException e) {
-          GPLogger.log(e);
-        } catch (URISyntaxException e) {
-          GPLogger.log(e);
-        }
-      }
-      return Pair.create(Boolean.FALSE, extDir);
-    } else {
-      GPLogger.logToLogger("Java extensions directory " + extDir + " is not writable");
-    }
-    return Pair.create(Boolean.FALSE, extDir);
-  }
-
-  private static File getExtDir() {
-    File fallback = new File(System.getProperty("java.home"), Joiner.on(File.separatorChar).join("lib", "ext"));
-    String extDirsProperty = System.getProperty("java.ext.dirs");
-    if (Strings.isNullOrEmpty(extDirsProperty)) {
-      return fallback;
-    }
-    for (String s : extDirsProperty.split(File.pathSeparator)) {
-      File file = new File(s);
-      if (!file.exists()) {
-        continue;
-      }
-      if (!file.isDirectory()) {
-        continue;
-      }
-      if (file.canWrite()) {
-        return file;
-      }
-      fallback = file;
-    }
-    return fallback;
+    return builder.buildPage(getOptionGroups(), getPageID());
   }
 }

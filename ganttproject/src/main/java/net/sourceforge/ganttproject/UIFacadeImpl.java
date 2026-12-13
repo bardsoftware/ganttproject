@@ -93,6 +93,8 @@ class UIFacadeImpl extends ProgressProvider implements UIFacade {
   private final ResourceSelectionManager myResourceSelectionManager = new ResourceSelectionManager();
 
   private final List<GPOptionGroup> myOptionGroups = Lists.newArrayList();
+  private final GPOptionGroup myAppearanceOptions;
+  private final GPOptionGroup myLocalizationOptions;
   private final LafOption myLafOption;
   private final DefaultFileOption myLogoOption;
   private final NotificationManager myNotificationManager;
@@ -213,18 +215,26 @@ class UIFacadeImpl extends ProgressProvider implements UIFacade {
       }
     });
 
-    GPOption[] options = new GPOption[]{myLafOption, myAppFontOption, myChartFontOption, myRowPaddingOption, myDpiOption, myLanguageOption, dateFormatSwitchOption, shortDateFormatOption,
-        dateSampleOption};
-    GPOptionGroup myOptions = new GPOptionGroup("ui", options);
+    // The appearance and localization options are shown on separate settings pages, however, both groups have
+    // the same id "ui". The options are persisted with keys <group id>.<option id>, so the shared id keeps
+    // the keys that GanttProject has always used, e.g. ui.laf or ui.language, and the settings saved
+    // by the previous versions are read as before. The option ids are unique across both groups.
     I18N i18n = new OptionsPageBuilder.I18N();
-    myOptions.setI18Nkey(i18n.getCanonicalOptionLabelKey(myLafOption), "looknfeel");
-    myOptions.setI18Nkey(i18n.getCanonicalOptionLabelKey(myLanguageOption), "language");
-    myOptions.setTitled(false);
+    myAppearanceOptions = new GPOptionGroup("ui",
+        myLafOption, myAppFontOption, myChartFontOption, myRowPaddingOption, myDpiOption);
+    myAppearanceOptions.setI18Nkey(i18n.getCanonicalOptionLabelKey(myLafOption), "looknfeel");
+    myAppearanceOptions.setTitled(false);
+
+    myLocalizationOptions = new GPOptionGroup("ui",
+        myLanguageOption, dateFormatSwitchOption, shortDateFormatOption, dateSampleOption);
+    myLocalizationOptions.setI18Nkey(i18n.getCanonicalOptionLabelKey(myLanguageOption), "language");
+    myLocalizationOptions.setTitled(false);
 
     myLogoOption = new DefaultFileOption("ui.logo");
     GPOptionGroup myLogoOptions = new GPOptionGroup("ui2", myLogoOption);
     myLogoOptions.setTitled(false);
-    addOptions(myOptions);
+    addOptions(myAppearanceOptions);
+    addOptions(myLocalizationOptions);
     addOptions(myLogoOptions);
   }
 
@@ -762,6 +772,16 @@ class UIFacadeImpl extends ProgressProvider implements UIFacade {
   @Override
   public GPOptionGroup[] getOptions() {
     return myOptionGroups.toArray(new GPOptionGroup[0]);
+  }
+
+  @Override
+  public GPOptionGroup getAppearanceOptions() {
+    return myAppearanceOptions;
+  }
+
+  @Override
+  public GPOptionGroup getLocalizationOptions() {
+    return myLocalizationOptions;
   }
 
   @Override
