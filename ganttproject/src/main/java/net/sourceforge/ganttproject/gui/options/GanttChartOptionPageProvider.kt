@@ -60,8 +60,6 @@ class GanttChartOptionPageProvider : OptionPageProviderBase("ganttChart"), FxUiC
 val chartOptionsLocalizer = i18n {
   default()
   prefix("option") {
-    fallback {
-      default()
-    }
+    default()
   }
 }
