@@ -22,14 +22,21 @@ import biz.ganttproject.FxUiComponent
 import biz.ganttproject.app.i18n
 import biz.ganttproject.core.option.GPOptionGroup
 import javafx.scene.Node
+import net.sourceforge.ganttproject.chart.Chart
+import net.sourceforge.ganttproject.gui.UIFacade
 import javax.swing.SwingUtilities
 
-class GanttChartOptionPageProvider : OptionPageProviderBase("ganttChart"), FxUiComponent {
+/**
+ * Settings page with the chart options, built by [OptionGroupsPageFx] from the option groups of the chart.
+ */
+abstract class ChartOptionPageProvider(
+  pageId: String, private val chart: (UIFacade) -> Chart
+) : OptionPageProviderBase(pageId), FxUiComponent {
   // The page built in the currently open settings dialog, if the user opened this page there.
   private var page: OptionGroupsPageFx? = null
 
   override fun getOptionGroups(): Array<GPOptionGroup> {
-    return uiFacade.getGanttChart().getOptionGroups()
+    return chart(uiFacade).getOptionGroups()
   }
 
   override fun buildNode(): Node {
@@ -53,6 +60,10 @@ class GanttChartOptionPageProvider : OptionPageProviderBase("ganttChart"), FxUiC
     })
   }
 }
+
+class GanttChartOptionPageProvider : ChartOptionPageProvider("ganttChart", { it.getGanttChart() })
+
+class ResourceChartOptionPageProvider : ChartOptionPageProvider("resourceChart", { it.getResourceChart() })
 
 /**
  * Localizes the chart options, both in the settings dialog and in the chart options dialog.
