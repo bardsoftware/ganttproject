@@ -109,8 +109,14 @@ private fun createFontEditor(option: FontOption): Node {
   val sizes = FontSpec.Size.entries
   val sizeLabels = option.sizeLabels
 
-  val families = ComboBox(FXCollections.observableArrayList(option.fontFamilies)).apply {
-    value = option.value?.family
+  // The current family may be missing from the list of the available families, e.g. the default "Dialog" is
+  // a logical font that JavaFX does not know. We add it, so that it is shown and can be chosen again.
+  // An empty family means the default font of the look and feel, and the dropdown shows it as the prompt text.
+  val familyList = FXCollections.observableArrayList(option.fontFamilies)
+  option.value?.family?.takeIf { it.isNotBlank() && it !in familyList }?.let { familyList.add(0, it) }
+  val families = ComboBox(familyList).apply {
+    value = option.value?.family?.takeIf { it.isNotBlank() }
+    promptText = RootLocalizer.formatText("default")
     maxWidth = Double.MAX_VALUE
   }
   val slider = Slider(0.0, sizes.lastIndex.toDouble(), (option.value?.size ?: FontSpec.Size.NORMAL).ordinal.toDouble()).apply {
@@ -128,12 +134,9 @@ private fun createFontEditor(option: FontOption): Node {
   var isUpdatingEditors = false
   val updateOption = {
     if (!isUpdatingEditors) {
-      val family = families.value ?: option.value?.family
-      if (family != null) {
-        // The slider value changes continuously while it is dragged, but the option gets only the snapped sizes,
-        // and the option ignores the values that are equal to the current one.
-        option.setValue(FontSpec(family, sizes[slider.value.roundToInt()]), clientId)
-      }
+      // The slider value changes continuously while it is dragged, but the option gets only the snapped sizes,
+      // and the option ignores the values that are equal to the current one.
+      option.setValue(FontSpec(families.value ?: "", sizes[slider.value.roundToInt()]), clientId)
     }
   }
   families.valueProperty().addListener { _, _, _ -> updateOption() }
@@ -144,7 +147,7 @@ private fun createFontEditor(option: FontOption): Node {
     if (event.triggerID != clientId) {
       isUpdatingEditors = true
       try {
-        families.value = option.value?.family
+        families.value = option.value?.family?.takeIf { it.isNotBlank() }
         slider.value = (option.value?.size ?: FontSpec.Size.NORMAL).ordinal.toDouble()
       } finally {
         isUpdatingEditors = false
@@ -155,11 +158,15 @@ private fun createFontEditor(option: FontOption): Node {
 }
 
 /**
- * Adds a text editor of the short date format. The editor accepts only the valid date format patterns,
+ * Adds a text editor of the short date format. The editor accepts only the valid non-empty date format patterns,
  * and it is disabled while the default date format of the selected language is used.
  */
 private fun PropertyPaneBuilderImpl.createDateFormatEditor(option: ShortDateFormatOption) {
   val validator = ValueValidator { text ->
+    if (text.isBlank()) {
+      // An empty pattern is valid, but the dates formatted with it are empty strings.
+      throw ValidationException(RootLocalizer.formatText("option.ui.dateFormat.short.validation.empty"))
+    }
     try {
       SimpleDateFormat(text)
       text

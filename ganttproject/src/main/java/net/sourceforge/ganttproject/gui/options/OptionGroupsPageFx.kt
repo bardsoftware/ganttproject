@@ -65,6 +65,11 @@ class OptionGroupsPageFx(
    *
    * @return true if any option value has actually changed, that is, if the owner needs to commit the groups.
    */
+  /**
+   * @return true if any option value differs from the value it had when this page was created.
+   */
+  fun isChanged(): Boolean = initialValues.any { (option, value) -> option.value != value }
+
   fun restore(): Boolean {
     var isChanged = false
     initialValues.forEach { (option, value) ->
@@ -109,8 +114,8 @@ class OptionGroupsPageFx(
 
 /**
  * Option page provider that shows its option groups in [OptionGroupsPageFx]. The page editors write the values
- * into the options immediately, so the provider commits the groups when the settings dialog is applied, and
- * restores the values that the options had when the page was built when the dialog is cancelled.
+ * into the options immediately, so the provider commits the groups when the settings dialog is applied and the page
+ * has changed any value, and restores the values that the options had when the page was built when the dialog is cancelled.
  */
 abstract class OptionGroupsPageProvider(pageId: String) : OptionPageProviderBase(pageId), FxUiComponent {
   // The page built in the currently open settings dialog, if the user opened this page there.
@@ -121,8 +126,14 @@ abstract class OptionGroupsPageProvider(pageId: String) : OptionPageProviderBase
   override fun buildNode(): Node = createPage().also { page = it }.node
 
   override fun commit() {
-    page = null
-    runCommit { commitGroups() }
+    // If the page has not been built, or if no option value has changed, there is nothing to commit.
+    // Committing has side effects even if the values are the same, e.g. it applies the look and feel and
+    // the language, and repaints the charts.
+    val page = this.page ?: return
+    this.page = null
+    if (page.isChanged()) {
+      runCommit { commitGroups() }
+    }
   }
 
   override fun rollback() {
