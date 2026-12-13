@@ -77,7 +77,7 @@ class OptionGroupsPageFx(groups: List<GPOptionGroup>, i18n: Localizer) {
         // Same key resolution as OptionsPageBuilder.I18N.getOptionGroupLabel, but we pass the key rather than the
         // translated text, because title(String) treats its argument as a localization key.
         val canonicalKey = OptionsPageBuilder.I18N.getCanonicalOptionGroupLabelKey(group)
-        title(RootLocalizer.create(group.getI18Nkey(canonicalKey) ?: canonicalKey))
+        title(group.getI18Nkey(canonicalKey) ?: canonicalKey)
       }
       options.forEach {
         if (it is EnumerationOption && it.valueLocalizer == null) {
