@@ -207,6 +207,9 @@ class UIFacadeImpl extends ProgressProvider implements UIFacade {
         }
       }
     });
+    // The switch listener updates the writable state only when the switch value changes. If the default date format
+    // is used, which is the initial value of the switch, it may never change, so we set the initial state here.
+    shortDateFormatOption.setWritable(!dateFormatSwitchOption.isChecked());
     shortDateFormatOption.addChangeValueListener(new ChangeValueListener() {
       @Override
       public void changeValue(ChangeValueEvent event) {
