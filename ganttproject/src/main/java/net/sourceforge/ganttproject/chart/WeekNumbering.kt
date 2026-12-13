@@ -19,6 +19,7 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 
 package net.sourceforge.ganttproject.chart
 
+import biz.ganttproject.app.i18n
 import biz.ganttproject.core.option.DefaultEnumerationOption
 import biz.ganttproject.core.option.ObservableObject
 import biz.ganttproject.core.time.CalendarFactory
@@ -78,14 +79,22 @@ object WeekOption : DefaultEnumerationOption<String?>(
     EUROPEAN,
     US,
     RELATIVE_TO_PROJECT
-  ))
+  )) {
+  init {
+    val localizer = i18n {
+      base()
+      transform { key -> "optionValue.$key.label" }
+    }
+    valueLocalizer = { localizer.formatText(it) }
+  }
+}
 
 /**
  * Encapsulates objects and functions required for correct work of week numbering option.
  */
 class WeekNumbering(private val taskManager: TaskManager) {
   val option = WeekOption
-  val numberingFunction = ObservableObject<WeekNumberingFunction>(initValue = defaultWeekNumbering)
+  val numberingFunction = ObservableObject(initValue = defaultWeekNumbering)
 
   init {
     option.addChangeValueListener {

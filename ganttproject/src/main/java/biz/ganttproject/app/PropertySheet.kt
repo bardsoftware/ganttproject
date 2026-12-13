@@ -177,8 +177,9 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
       createOptionItem(property, createChoiceOptionEditor(property, options), options)
     })
   }
-  override fun color(property: ObservableColor) {
-    rowBuilders.add(createOptionItem(property, createColorOptionEditor(property)))
+  override fun color(property: ObservableColor, options: (ColorDisplayOptions.() -> Unit)?) {
+    val displayOptions = options?.let { ColorDisplayOptions().apply(it) }
+    rowBuilders.add(createOptionItem(property, createColorOptionEditor(property), displayOptions))
   }
 
   fun custom(property: ObservableProperty<*>, node: Node) {

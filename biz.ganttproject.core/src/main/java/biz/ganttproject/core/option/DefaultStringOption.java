@@ -18,6 +18,10 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
  */
 package biz.ganttproject.core.option;
 
+import kotlin.Unit;
+
+import java.util.Objects;
+
 public class DefaultStringOption extends GPAbstractOption<String> implements StringOption {
   public DefaultStringOption(String id) {
     super(id);
@@ -35,5 +39,34 @@ public class DefaultStringOption extends GPAbstractOption<String> implements Str
   @Override
   public void loadPersistentValue(String value) {
     setValue(value);
+  }
+
+  @Override
+  public void visitPropertyPaneBuilder(PropertyPaneBuilder builder) {
+    ValueValidator<String> validator = getValidator();
+    ObservableString observableString = new ObservableString(
+      getID(), getValue(), validator == null ? ValidatorsKt.getVoidValidator() : validator, isScreened());
+
+    // Sync changes from the observable property to the option.
+    observableString.addWatcher(event -> {
+      if (!Objects.equals(getValue(), event.getNewValue())) {
+        setValue(event.getNewValue(), event.getTrigger());
+      }
+      return Unit.INSTANCE;
+    });
+
+    // Sync changes from the option to the observable property.
+    // TODO(dbarashev): this listener is never removed, same as in DefaultColorOption.
+    addChangeValueListener(event -> {
+      String newValue = (String) event.getNewValue();
+      if (!Objects.equals(observableString.getValue(), newValue)) {
+        observableString.set(newValue, event.getTriggerID());
+      }
+    });
+
+    builder.text(observableString, isScreened() ? options -> {
+      options.setScreened(true);
+      return Unit.INSTANCE;
+    } : null);
   }
 }
