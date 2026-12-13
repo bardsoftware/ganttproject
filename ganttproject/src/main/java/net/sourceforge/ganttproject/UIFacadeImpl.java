@@ -95,6 +95,7 @@ class UIFacadeImpl extends ProgressProvider implements UIFacade {
   private final List<GPOptionGroup> myOptionGroups = Lists.newArrayList();
   private final GPOptionGroup myAppearanceOptions;
   private final GPOptionGroup myLocalizationOptions;
+  private final GPOptionGroup myLogoOptions;
   private final LafOption myLafOption;
   private final DefaultFileOption myLogoOption;
   private final NotificationManager myNotificationManager;
@@ -233,8 +234,10 @@ class UIFacadeImpl extends ProgressProvider implements UIFacade {
     myLocalizationOptions.setI18Nkey(i18n.getCanonicalOptionLabelKey(myLanguageOption), "language");
     myLocalizationOptions.setTitled(false);
 
+    // The logo option is shown on the same page as the appearance options, but it stays in its own group,
+    // to keep its persistent key ui2.ui.logo.
     myLogoOption = new DefaultFileOption("ui.logo");
-    GPOptionGroup myLogoOptions = new GPOptionGroup("ui2", myLogoOption);
+    myLogoOptions = new GPOptionGroup("ui2", myLogoOption);
     myLogoOptions.setTitled(false);
     addOptions(myAppearanceOptions);
     addOptions(myLocalizationOptions);
@@ -785,6 +788,11 @@ class UIFacadeImpl extends ProgressProvider implements UIFacade {
   @Override
   public GPOptionGroup getLocalizationOptions() {
     return myLocalizationOptions;
+  }
+
+  @Override
+  public GPOptionGroup getLogoOptions() {
+    return myLogoOptions;
   }
 
   @Override

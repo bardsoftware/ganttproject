@@ -168,6 +168,12 @@ public interface UIFacade {
    */
   GPOptionGroup getLocalizationOptions();
 
+  /**
+   * @return the logo option, which is shown on the same settings page as {@link #getAppearanceOptions()}. This group
+   *   is one of those returned by {@link #getOptions()}.
+   */
+  GPOptionGroup getLogoOptions();
+
   void addOnUpdateComponentTreeUi(Runnable callback);
 
   Barrier<Boolean> quitApplication(boolean withSystemExit);

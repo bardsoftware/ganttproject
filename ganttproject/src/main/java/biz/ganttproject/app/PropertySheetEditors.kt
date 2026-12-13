@@ -48,7 +48,7 @@ fun <T> createChoiceOptionEditor(option: ObservableChoice<T>, displayOptions: Dr
 fun <E> createDropdownEditor(option: ObservableProperty<E>, key2i18n: List<Pair<E, String>>, displayOptions: DropdownDisplayOptions<E>? = null): Node {
   return HBox(ComboBox(FXCollections.observableArrayList(key2i18n)).also { comboBox ->
     comboBox.onAction = EventHandler{
-      option.set(comboBox.value.first, comboBox)
+      comboBox.value?.first?.let {  option.set(it, comboBox) }
     }
     displayOptions?.cellFactory?.let { customCellFactory ->
       comboBox.cellFactory = Callback { p ->

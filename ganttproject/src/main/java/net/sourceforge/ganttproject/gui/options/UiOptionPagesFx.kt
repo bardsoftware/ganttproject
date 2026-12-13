@@ -30,15 +30,16 @@ import javafx.scene.control.Slider
 import javafx.scene.layout.VBox
 import javafx.util.StringConverter
 import net.sourceforge.ganttproject.language.ShortDateFormatOption
+import java.io.File
 import java.text.SimpleDateFormat
 import kotlin.math.roundToInt
 
 /**
- * Settings page with the look and feel options: look and feel, application and chart fonts, table row padding
- * and screen DPI.
+ * Settings page with the look and feel options: look and feel, application and chart fonts, table row padding,
+ * screen DPI and the logo.
  */
 class AppearanceOptionPageProvider : OptionGroupsPageProvider("ui.appearance") {
-  override fun getOptionGroups(): Array<GPOptionGroup> = arrayOf(uiFacade.appearanceOptions)
+  override fun getOptionGroups(): Array<GPOptionGroup> = arrayOf(uiFacade.appearanceOptions, uiFacade.logoOptions)
 
   override fun createPage() = OptionGroupsPageFx(optionGroups.toList(), uiOptionsLocalizer) { option, label ->
     when (option) {
@@ -48,6 +49,16 @@ class AppearanceOptionPageProvider : OptionGroupsPageProvider("ui.appearance") {
       }
       is DoubleOption -> {
         numeric(option.asObservable())
+        true
+      }
+      is FileOption -> {
+        file(option.asObservable()) {
+          chooserTitle = label
+          browseButtonText = RootLocalizer.formatText("fileChooser.browse")
+          // The image formats that UIFacade.getLogo can read.
+          extensionFilters.add(FileExtensionFilter(RootLocalizer.formatText("filterpng"), listOf("*.png")))
+          extensionFilters.add(FileExtensionFilter(RootLocalizer.formatText("filterjpg"), listOf("*.jpg", "*.jpeg")))
+        }
         true
       }
       else -> false
@@ -209,6 +220,25 @@ private fun DoubleOption.asObservable() = ObservableDouble(id, value ?: 0.0).als
     }
   }
 }
+
+/**
+ * The file option keeps the path as a string, and an empty string means no file.
+ */
+private fun FileOption.asObservable() = ObservableFile(id, value.toFile()).also { observable ->
+  observable.addWatcher { event ->
+    val path = event.newValue?.path ?: ""
+    if (path != (value ?: "")) {
+      setValue(path, observable)
+    }
+  }
+  addChangeValueListener { event ->
+    if (event.triggerID != observable) {
+      observable.set((event.newValue as String?).toFile(), event.triggerID)
+    }
+  }
+}
+
+private fun String?.toFile() = this?.takeIf { it.isNotBlank() }?.let { File(it) }
 
 private fun BooleanOption.asObservable() = ObservableBoolean(id, value == true).also { observable ->
   observable.addWatcher { event ->

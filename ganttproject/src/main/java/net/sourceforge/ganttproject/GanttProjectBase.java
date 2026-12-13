@@ -400,6 +400,11 @@ abstract class GanttProjectBase implements IGanttProject, UIFacade {
   }
 
   @Override
+  public GPOptionGroup getLogoOptions() {
+    return myUIFacade.getLogoOptions();
+  }
+
+  @Override
   public void addOnUpdateComponentTreeUi(Runnable callback) {
     myUIFacade.addOnUpdateComponentTreeUi(callback);
   }

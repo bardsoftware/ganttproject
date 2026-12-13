@@ -26,8 +26,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The "Application UI" page with the application options that have no page of their own: the logo and the
- * local storage options. The look and feel options and the localization options are shown on JavaFX pages,
+ * The "Application UI" page with the application options that have no page of their own: the local storage
+ * options. The look and feel options, including the logo, and the localization options are shown on JavaFX pages,
  * see {@link AppearanceOptionPageProvider} and {@link LocalizationOptionPageProvider}.
  */
 public class InterfaceOptionPageProvider extends OptionPageProviderBase {
@@ -41,7 +41,9 @@ public class InterfaceOptionPageProvider extends OptionPageProviderBase {
   public GPOptionGroup[] getOptionGroups() {
     var uiFacade = getUiFacade();
     List<GPOptionGroup> groups = new ArrayList<>(Arrays.stream(uiFacade.getOptions())
-        .filter(group -> group != uiFacade.getAppearanceOptions() && group != uiFacade.getLocalizationOptions())
+        .filter(group -> group != uiFacade.getAppearanceOptions()
+            && group != uiFacade.getLocalizationOptions()
+            && group != uiFacade.getLogoOptions())
         .toList());
     groups.add(getProject().getDocumentManager().getLocalStorageOptions());
     return groups.toArray(new GPOptionGroup[0]);
