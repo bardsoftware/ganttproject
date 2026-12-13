@@ -46,9 +46,10 @@ class GanttChartOptionPageProvider : OptionPageProviderBase("ganttChart"), FxUiC
     val page = this.page ?: return
     this.page = null
     SwingUtilities.invokeLater(Runnable {
-      page.restore()
-      // Repaint the chart with the restored values.
-      super.commit()
+      if (page.restore()) {
+        // Repaint the chart with the restored values.
+        super.commit()
+      }
     })
   }
 }

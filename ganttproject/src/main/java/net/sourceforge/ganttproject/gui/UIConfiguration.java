@@ -18,17 +18,13 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 package net.sourceforge.ganttproject.gui;
 
-import biz.ganttproject.app.InternationalizationCoreKt;
 import biz.ganttproject.app.InternationalizationDslKt;
-import biz.ganttproject.app.InternationalizationKt;
-import biz.ganttproject.app.LocalizerBuilder;
 import biz.ganttproject.core.chart.render.AlphaRenderingOption;
 import biz.ganttproject.core.option.*;
 import biz.ganttproject.lib.fx.TreeTableCellsKt;
 import com.google.common.base.Preconditions;
 import com.google.common.base.Supplier;
 import kotlin.Unit;
-import kotlin.jvm.functions.Function1;
 import net.sourceforge.ganttproject.gui.options.model.GP1XOptionConverter;
 
 import java.awt.*;
@@ -37,8 +33,6 @@ import java.awt.*;
  * @author bard
  */
 public class UIConfiguration {
-//  private final Font myChartMainFont;
-
   /** default resource color */
   private Color myResColor;
 

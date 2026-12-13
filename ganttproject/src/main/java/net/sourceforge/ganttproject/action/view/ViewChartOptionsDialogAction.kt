@@ -60,14 +60,15 @@ class ViewChartOptionsDialogAction(
       })
       dlg.setupButton(CancelAction.create("cancel") {})
       // The dialog may be closed with Cancel, Escape or the window close button. In all these cases
-      // we restore the option values and repaint the chart with them. The dialog button closes the dialog before
+      // we restore the option values and, if any of them has changed, repaint the chart with them. The dialog button closes the dialog before
       // its own action handler runs, so we check whether OK was clicked after the click is processed.
       dlg.onClosed = {
         Platform.runLater {
           if (!isCommitted) {
             SwingUtilities.invokeLater {
-              page.restore()
-              optionGroups.forEach { it.commit() }
+              if (page.restore()) {
+                optionGroups.forEach { it.commit() }
+              }
             }
           }
         }

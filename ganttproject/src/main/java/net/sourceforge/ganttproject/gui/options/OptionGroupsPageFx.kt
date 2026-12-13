@@ -43,18 +43,23 @@ import javafx.scene.layout.Pane
 class OptionGroupsPageFx(groups: List<GPOptionGroup>, i18n: Localizer) {
   @Suppress("UNCHECKED_CAST")
   private val initialValues: List<Pair<GPOption<Any?>, Any?>> =
-    groups.flatMap { it.options.toList() }.distinct().map { (it as GPOption<Any?>) to it.value }
+    groups.flatMap { it.options.filter { option -> option.hasUi() } }.distinct().map { (it as GPOption<Any?>) to it.value }
 
   /**
    * Writes the values the options had when this page was created back into the options. This fires the option
    * change listeners, so the owner should call it on the Swing thread.
+   *
+   * @return true if any option value has actually changed, that is, if the owner needs to commit the groups.
    */
-  fun restore() {
+  fun restore(): Boolean {
+    var isChanged = false
     initialValues.forEach { (option, value) ->
       if (option.value != value) {
         option.value = value
+        isChanged = true
       }
     }
+    return isChanged
   }
 
   val node: Pane = properties(GroupLabelLocalizer(groups, i18n)) {
@@ -69,7 +74,10 @@ class OptionGroupsPageFx(groups: List<GPOptionGroup>, i18n: Localizer) {
       }
       isFirstGroup = false
       if (group.isTitled) {
-        title(OptionsPageBuilder.I18N.getOptionGroupLabel(group))
+        // Same key resolution as OptionsPageBuilder.I18N.getOptionGroupLabel, but we pass the key rather than the
+        // translated text, because title(String) treats its argument as a localization key.
+        val canonicalKey = OptionsPageBuilder.I18N.getCanonicalOptionGroupLabelKey(group)
+        title(RootLocalizer.create(group.getI18Nkey(canonicalKey) ?: canonicalKey))
       }
       options.forEach {
         if (it is EnumerationOption && it.valueLocalizer == null) {
