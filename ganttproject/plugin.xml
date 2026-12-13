@@ -46,7 +46,7 @@
         <optionpageprovider class="biz.ganttproject.platform.PlatformOptionPageProvider"/>
         <optionpageprovider class="net.sourceforge.ganttproject.gui.options.ExportCsvOptionPageProvider"/>
         <optionpageprovider class="net.sourceforge.ganttproject.gui.options.GanttChartOptionPageProvider"/>
-        <optionpageprovider class="net.sourceforge.ganttproject.gui.options.InterfaceOptionPageProvider"/>
+        <optionpageprovider class="net.sourceforge.ganttproject.gui.options.StorageOptionPageProvider"/>
         <optionpageprovider class="net.sourceforge.ganttproject.gui.options.AppearanceOptionPageProvider"/>
         <optionpageprovider class="net.sourceforge.ganttproject.gui.options.LocalizationOptionPageProvider"/>
         <optionpageprovider class="net.sourceforge.ganttproject.gui.options.ProjectBasicOptionPageProvider"/>

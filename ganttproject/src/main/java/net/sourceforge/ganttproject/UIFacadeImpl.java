@@ -237,6 +237,18 @@ class UIFacadeImpl extends ProgressProvider implements UIFacade {
     // The logo option is shown on the same page as the appearance options, but it stays in its own group,
     // to keep its persistent key ui2.ui.logo.
     myLogoOption = new DefaultFileOption("ui.logo");
+    // Evaluated each time the editor is built, so the texts follow the current language.
+    myLogoOption.setDisplayOptions(displayOptions -> {
+      var localizer = InternationalizationCoreKt.getRootLocalizer();
+      displayOptions.setChooserTitle(localizer.formatText("option.ui.logo.label"));
+      displayOptions.setBrowseButtonText(localizer.formatText("fileChooser.browse"));
+      // Applies the textfield-with-button style to the Browse button in the settings dialog.
+      displayOptions.getEditorStyles().add("file-chooser");
+      // The image formats that getLogo can read.
+      displayOptions.getExtensionFilters().add(new FileExtensionFilter(localizer.formatText("filterpng"), List.of("*.png")));
+      displayOptions.getExtensionFilters().add(new FileExtensionFilter(localizer.formatText("filterjpg"), List.of("*.jpg", "*.jpeg")));
+      return Unit.INSTANCE;
+    });
     myLogoOptions = new GPOptionGroup("ui2", myLogoOption);
     myLogoOptions.setTitled(false);
     addOptions(myAppearanceOptions);

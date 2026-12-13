@@ -20,6 +20,9 @@ package biz.ganttproject.core.option;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+
+import kotlin.Unit;
 
 import com.google.common.collect.Maps;
 import biz.ganttproject.core.option.FontSpec.Size;
@@ -52,6 +55,29 @@ public class DefaultFontOption extends GPAbstractOption<FontSpec> implements Fon
     String size = value.substring(lastDash + 1);
     String family = value.substring(0, lastDash);
     setValue(new FontSpec(family, FontSpec.Size.valueOf(size)));
+  }
+
+  @Override
+  public void visitPropertyPaneBuilder(PropertyPaneBuilder builder) {
+    ObservableFont observableFont = new ObservableFont(getID(), getValue(), getFontFamilies(), getSizeLabels());
+
+    // Sync changes from the observable property to the option.
+    observableFont.addWatcher(event -> {
+      if (!Objects.equals(getValue(), event.getNewValue())) {
+        setValue(event.getNewValue(), observableFont);
+      }
+      return Unit.INSTANCE;
+    });
+
+    // Sync changes from the option to the observable property.
+    // TODO(dbarashev): this listener is never removed, same as in DefaultColorOption.
+    addChangeValueListener(event -> {
+      if (event.getTriggerID() != observableFont) {
+        observableFont.set((FontSpec) event.getNewValue(), event.getTriggerID());
+      }
+    });
+
+    builder.font(observableFont, null);
   }
 
   @Override

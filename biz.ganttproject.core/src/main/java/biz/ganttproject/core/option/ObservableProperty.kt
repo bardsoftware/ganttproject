@@ -144,6 +144,18 @@ class ObservableDate(id: String, initValue: LocalDate? = null,
   }
 }
 
+/**
+ * Property with a font, that is, a font family and a font size.
+ *
+ * @param families the font families available for choosing.
+ * @param sizeLabels the localized labels of the font sizes.
+ */
+class ObservableFont(
+  id: String, initValue: FontSpec?,
+  val families: List<String>,
+  val sizeLabels: Map<FontSpec.Size, String> = emptyMap()
+) : ObservableProperty<FontSpec?>(id, initValue)
+
 class ObservableColor(id: String, initValue: Style.Color? = null) : ObservableProperty<Color?>(id, initValue)
 
 open class ObservableNumeric<T: Number>(id: String, initValue: T, val validator: ValueValidator<T>) : ObservableProperty<T>(id, initValue)

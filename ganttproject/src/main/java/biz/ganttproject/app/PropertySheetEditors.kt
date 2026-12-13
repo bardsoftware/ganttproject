@@ -27,6 +27,7 @@ import javafx.scene.Node
 import javafx.scene.control.ComboBox
 import javafx.scene.control.ListCell
 import javafx.scene.layout.HBox
+import javafx.stage.DirectoryChooser
 import javafx.stage.FileChooser
 import javafx.stage.Window
 import javafx.util.Callback
@@ -107,11 +108,20 @@ abstract class FileOptionEditorBase<T>(val option: ObservableProperty<T>, protec
   }
 
   private fun onBrowse() {
-    val fileChooser = FileChooser()
     var initialFile: File? = getInitialFileForChooser()
     while (initialFile?.exists() == false) {
       initialFile = initialFile.parentFile
     }
+    if (displayOptions.isDirectory) {
+      val directoryChooser = DirectoryChooser()
+      initialFile?.let {
+        directoryChooser.initialDirectory = if (it.isDirectory) it else it.parentFile
+      }
+      directoryChooser.title = displayOptions.chooserTitle.ifBlank { "Choose a folder" }
+      showDirectoryChooser(directoryChooser, topWindow())
+      return
+    }
+    val fileChooser = FileChooser()
     initialFile?.let {
       if (it.isDirectory) {
         fileChooser.initialDirectory = it
@@ -134,6 +144,9 @@ abstract class FileOptionEditorBase<T>(val option: ObservableProperty<T>, protec
   protected abstract fun processTextFieldValue()
   protected abstract fun setOptionValue(value: T)
   protected abstract fun showFileChooser(fileChooser: FileChooser, owner: Window?)
+  protected open fun showDirectoryChooser(directoryChooser: DirectoryChooser, owner: Window?) {
+    error("This editor does not support choosing directories")
+  }
 
   private fun onTextChange() {
     if (myTimerTask == null) {
@@ -172,6 +185,13 @@ class SingleFileOptionEditor(private val fileOption: ObservableFile, displayOpti
       else fileChooser.showOpenDialog(ownerWindow)
     resultFile?.let {
       setOptionValue(resultFile)
+      textField.text = getTextFieldValue(option)
+    }
+  }
+
+  override fun showDirectoryChooser(directoryChooser: DirectoryChooser, owner: Window?) {
+    directoryChooser.showDialog(owner)?.let {
+      setOptionValue(it)
       textField.text = getTextFieldValue(option)
     }
   }

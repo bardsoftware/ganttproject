@@ -22,48 +22,18 @@ import biz.ganttproject.app.PropertyPaneBuilderImpl
 import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.i18n
 import biz.ganttproject.core.option.*
-import javafx.collections.FXCollections
-import javafx.scene.Node
-import javafx.scene.control.ComboBox
 import javafx.scene.control.Label
-import javafx.scene.control.Slider
-import javafx.scene.layout.VBox
-import javafx.util.StringConverter
 import net.sourceforge.ganttproject.language.ShortDateFormatOption
-import java.io.File
 import java.text.SimpleDateFormat
-import kotlin.math.roundToInt
 
 /**
- * Settings page with the look and feel options: look and feel, application and chart fonts, table row padding,
- * screen DPI and the logo.
+ * Settings page "Application UI" with the look and feel options: look and feel, application and chart fonts,
+ * table row padding, screen DPI and the logo.
  */
-class AppearanceOptionPageProvider : OptionGroupsPageProvider("ui.appearance") {
+class AppearanceOptionPageProvider : OptionGroupsPageProvider("ui.general") {
   override fun getOptionGroups(): Array<GPOptionGroup> = arrayOf(uiFacade.appearanceOptions, uiFacade.logoOptions)
 
-  override fun createPage() = OptionGroupsPageFx(optionGroups.toList(), uiOptionsLocalizer) { option, label ->
-    when (option) {
-      is FontOption -> {
-        custom(createFontEditor(option), label)
-        true
-      }
-      is DoubleOption -> {
-        numeric(option.asObservable())
-        true
-      }
-      is FileOption -> {
-        file(option.asObservable()) {
-          chooserTitle = label
-          browseButtonText = RootLocalizer.formatText("fileChooser.browse")
-          // The image formats that UIFacade.getLogo can read.
-          extensionFilters.add(FileExtensionFilter(RootLocalizer.formatText("filterpng"), listOf("*.png")))
-          extensionFilters.add(FileExtensionFilter(RootLocalizer.formatText("filterjpg"), listOf("*.jpg", "*.jpeg")))
-        }
-        true
-      }
-      else -> false
-    }
-  }
+  override fun createPage() = OptionGroupsPageFx(optionGroups.toList(), uiOptionsLocalizer)
 }
 
 /**
@@ -96,6 +66,20 @@ class LocalizationOptionPageProvider : OptionGroupsPageProvider("ui.localization
   }
 }
 
+/**
+ * Settings page "Storage & Cloud" with the storage options: the default folder of the local documents and reopening
+ * the last document at startup. It also shows the application options that have no page of their own, such as
+ * the GanttProject news and updates.
+ */
+class StorageOptionPageProvider : OptionGroupsPageProvider("storage.main") {
+  override fun getOptionGroups(): Array<GPOptionGroup> {
+    val shownElsewhere = setOf(uiFacade.appearanceOptions, uiFacade.localizationOptions, uiFacade.logoOptions)
+    return arrayOf(project.documentManager.localStorageOptions) + uiFacade.options.filter { it !in shownElsewhere }
+  }
+
+  override fun createPage() = OptionGroupsPageFx(optionGroups.toList(), storageOptionsLocalizer)
+}
+
 // The ids of the date format options, see UIFacadeImpl.
 private const val DATE_FORMAT_SWITCH_ID = "ui.dateFormat.switch"
 private const val DATE_SAMPLE_ID = "ui.dateFormat.sample"
@@ -113,59 +97,15 @@ private val uiOptionsLocalizer = i18n {
 }
 
 /**
- * The editor of a font option: a dropdown with the font families and a slider with the font sizes.
+ * The checkbox of the news and updates option is labeled with the text that the Swing settings page showed next to
+ * the checkbox, and which is translated with the key option.rss.checkUpdates.label.trailing. The key of the label
+ * itself is empty.
  */
-private fun createFontEditor(option: FontOption): Node {
-  val clientId = Any()
-  val sizes = FontSpec.Size.entries
-  val sizeLabels = option.sizeLabels
-
-  // The current family may be missing from the list of the available families, e.g. the default "Dialog" is
-  // a logical font that JavaFX does not know. We add it, so that it is shown and can be chosen again.
-  // An empty family means the default font of the look and feel, and the dropdown shows it as the prompt text.
-  val familyList = FXCollections.observableArrayList(option.fontFamilies)
-  option.value?.family?.takeIf { it.isNotBlank() && it !in familyList }?.let { familyList.add(0, it) }
-  val families = ComboBox(familyList).apply {
-    value = option.value?.family?.takeIf { it.isNotBlank() }
-    promptText = RootLocalizer.formatText("default")
-    maxWidth = Double.MAX_VALUE
+private val storageOptionsLocalizer = i18n {
+  default()
+  map(mapOf("rss.checkUpdates.label" to "option.rss.checkUpdates.label.trailing")) {
+    currentLocalizer = uiOptionsLocalizer
   }
-  val slider = Slider(0.0, sizes.lastIndex.toDouble(), (option.value?.size ?: FontSpec.Size.NORMAL).ordinal.toDouble()).apply {
-    majorTickUnit = 1.0
-    minorTickCount = 0
-    isSnapToTicks = true
-    isShowTickMarks = true
-    isShowTickLabels = true
-    labelFormatter = object : StringConverter<Double>() {
-      override fun toString(value: Double) = sizes.getOrNull(value.roundToInt())?.let { sizeLabels[it] ?: it.name } ?: ""
-      override fun fromString(string: String) = 0.0
-    }
-  }
-
-  var isUpdatingEditors = false
-  val updateOption = {
-    if (!isUpdatingEditors) {
-      // The slider value changes continuously while it is dragged, but the option gets only the snapped sizes,
-      // and the option ignores the values that are equal to the current one.
-      option.setValue(FontSpec(families.value ?: "", sizes[slider.value.roundToInt()]), clientId)
-    }
-  }
-  families.valueProperty().addListener { _, _, _ -> updateOption() }
-  slider.valueProperty().addListener { _, _, _ -> updateOption() }
-
-  // TODO(dbarashev): this listener is never removed, same as in the option editors created by the options.
-  option.addChangeValueListener { event ->
-    if (event.triggerID != clientId) {
-      isUpdatingEditors = true
-      try {
-        families.value = option.value?.family?.takeIf { it.isNotBlank() }
-        slider.value = (option.value?.size ?: FontSpec.Size.NORMAL).ordinal.toDouble()
-      } finally {
-        isUpdatingEditors = false
-      }
-    }
-  }
-  return VBox(5.0, families, slider)
 }
 
 /**
@@ -207,38 +147,6 @@ private fun PropertyPaneBuilderImpl.createDateFormatEditor(option: ShortDateForm
 private fun createLiveLabel(option: GPOption<*>) = Label(option.value?.toString() ?: "").also { label ->
   option.addChangeValueListener { event -> label.text = event.newValue?.toString() ?: "" }
 }
-
-private fun DoubleOption.asObservable() = ObservableDouble(id, value ?: 0.0).also { observable ->
-  observable.addWatcher { event ->
-    if (event.newValue != value) {
-      setValue(event.newValue, observable)
-    }
-  }
-  addChangeValueListener { event ->
-    if (event.triggerID != observable) {
-      observable.set((event.newValue as Double?) ?: 0.0, event.triggerID)
-    }
-  }
-}
-
-/**
- * The file option keeps the path as a string, and an empty string means no file.
- */
-private fun FileOption.asObservable() = ObservableFile(id, value.toFile()).also { observable ->
-  observable.addWatcher { event ->
-    val path = event.newValue?.path ?: ""
-    if (path != (value ?: "")) {
-      setValue(path, observable)
-    }
-  }
-  addChangeValueListener { event ->
-    if (event.triggerID != observable) {
-      observable.set((event.newValue as String?).toFile(), event.triggerID)
-    }
-  }
-}
-
-private fun String?.toFile() = this?.takeIf { it.isNotBlank() }?.let { File(it) }
 
 private fun BooleanOption.asObservable() = ObservableBoolean(id, value == true).also { observable ->
   observable.addWatcher { event ->

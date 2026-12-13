@@ -78,7 +78,7 @@
     .property-pane {
       -fx-padding: 20 20 20 20;
 
-      .weblink {
+      .weblink, .file-chooser {
         @include textfield-with-button($gp-light-gray, $gp-dark-gray);
       }
     }
