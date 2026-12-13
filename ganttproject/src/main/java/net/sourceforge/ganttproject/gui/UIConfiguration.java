@@ -18,11 +18,13 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 package net.sourceforge.ganttproject.gui;
 
+import biz.ganttproject.app.InternationalizationDslKt;
 import biz.ganttproject.core.chart.render.AlphaRenderingOption;
 import biz.ganttproject.core.option.*;
 import biz.ganttproject.lib.fx.TreeTableCellsKt;
 import com.google.common.base.Preconditions;
 import com.google.common.base.Supplier;
+import kotlin.Unit;
 import net.sourceforge.ganttproject.gui.options.model.GP1XOptionConverter;
 
 import java.awt.*;
@@ -31,8 +33,6 @@ import java.awt.*;
  * @author bard
  */
 public class UIConfiguration {
-//  private final Font myChartMainFont;
-
   /** default resource color */
   private Color myResColor;
 
@@ -79,6 +79,12 @@ public class UIConfiguration {
     myWeekEndColor = Color.GRAY;
     myDayOffColor = new Color(0.9f, 1f, 0.17f);
     myWeekendAlphaRenderingOption = new AlphaRenderingOption();
+    var weekend_i18n = InternationalizationDslKt.i18n(localizerBuilder -> {
+      localizerBuilder.base();
+      localizerBuilder.transform(s -> "optionValue." + s + ".label");
+      return Unit.INSTANCE;
+    });
+    myWeekendAlphaRenderingOption.setValueLocalizer(weekend_i18n::formatText);
     myAppFontSize = new Supplier<Integer>() {
       @Override
       public Integer get() {

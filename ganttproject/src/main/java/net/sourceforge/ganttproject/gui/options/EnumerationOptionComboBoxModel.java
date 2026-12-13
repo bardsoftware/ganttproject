@@ -6,6 +6,7 @@ package net.sourceforge.ganttproject.gui.options;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 
 import javax.swing.AbstractListModel;
 import javax.swing.ComboBoxModel;
@@ -74,21 +75,29 @@ class EnumerationOptionComboBoxModel extends AbstractListModel implements ComboB
   static List<String> geti18nedValues(EnumerationOption option, GPOptionGroup group) {
     var localizer = option.getValueLocalizer();
     if (localizer == null) {
-      localizer = id -> {
-        var key = OptionsPageBuilder.I18N.getCanonicalOptionValueLabelKey(id);
-        String value = GanttLanguage.getInstance().getText(key);
-
-        if (value == null && group != null) {
-          key = group.getI18Nkey(key);
-          if (key != null) {
-            value = GanttLanguage.getInstance().getText(key);
-          }
-        }
-        return value == null ? id : value;
-      };
+      localizer = createGroupValueLocalizer(group);
     }
-    final var _localizer = localizer;
-    return Arrays.stream(option.getAvailableValues()).map(_localizer).toList();
+    return Arrays.stream(option.getAvailableValues()).map(localizer).toList();
+  }
+
+  /**
+   * Creates the default localizer of enumeration option values: it searches for the canonical key
+   * optionValue.<value>.label and then for the custom key that the group registers for the canonical one.
+   * The value itself is used if neither is found.
+   */
+  static Function<String, String> createGroupValueLocalizer(GPOptionGroup group) {
+    return id -> {
+      var key = OptionsPageBuilder.I18N.getCanonicalOptionValueLabelKey(id);
+      String value = GanttLanguage.getInstance().getText(key);
+
+      if (value == null && group != null) {
+        key = group.getI18Nkey(key);
+        if (key != null) {
+          value = GanttLanguage.getInstance().getText(key);
+        }
+      }
+      return value == null ? id : value;
+    };
   }
 
   public void onValueChange() {
