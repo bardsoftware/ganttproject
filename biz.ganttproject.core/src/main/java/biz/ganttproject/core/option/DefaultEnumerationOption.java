@@ -137,12 +137,12 @@ public class DefaultEnumerationOption<T> extends GPAbstractOption<String> implem
     });
 
     // Sync changes from the enumeration option to the observable choice
-    addChangeValueListener(event -> {
+    builder.onDispose(addChangeValueListener(event -> {
       String newValue = (String) event.getNewValue();
       if (!Objects.equals(observableChoice.getValue(), newValue)) {
         observableChoice.set(newValue, null);
       }
-    });
+    }));
 
     builder.dropdown(observableChoice, null);
   }

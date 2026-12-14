@@ -50,13 +50,12 @@ public class DefaultDoubleOption extends GPAbstractOption<Double> implements Dou
     });
 
     // Sync changes from the option to the observable property.
-    // TODO(dbarashev): this listener is never removed, same as in DefaultColorOption.
-    addChangeValueListener(event -> {
+    builder.onDispose(addChangeValueListener(event -> {
       if (event.getTriggerID() != observableDouble) {
         Double newValue = (Double) event.getNewValue();
         observableDouble.set(newValue == null ? 0.0 : newValue, event.getTriggerID());
       }
-    });
+    }));
 
     builder.numeric(observableDouble);
   }

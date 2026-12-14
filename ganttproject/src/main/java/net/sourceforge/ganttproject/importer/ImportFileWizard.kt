@@ -194,11 +194,11 @@ private class ImportFileChooserPage(
 
   val importer get() = model.importer
 
-  override fun createSecondaryOptionsPanelFx(): Node {
+  override fun createSecondaryOptionsPanelFx(disposer: Disposer): Node {
     val optionI18n = i18n.createWithRootKey("option")
     val optionGroupI18n = i18n
     return vbox {
-      add(properties(optionI18n) {
+      add(properties(optionI18n, disposer) {
         importer?.secondaryOptions?.forEach { optionGroup ->
           this.skip(2)
           val titleKey = OptionsPageBuilder.I18N.getCanonicalOptionGroupLabelKey(optionGroup).let {

@@ -25,6 +25,7 @@ import java.text.DateFormat
 import java.text.ParseException
 import java.time.Duration
 import java.util.*
+import java.util.concurrent.CopyOnWriteArrayList
 
 fun interface ValueValidator<T> {
   @Throws(ValidationException::class)
@@ -101,7 +102,8 @@ object DateValidators {
 class ValidatedObservable<T>(private val observableValue: ObservableString, private val validator: ValueValidator<T>) : GPObservable<T?> {
 
   private var parsedValue: T? = null
-  private val watchers: MutableList<ObservableWatcher<T?>> by lazy { mutableListOf() }
+  // See the comment on the watchers of ObservableImpl.
+  private val watchers: MutableList<ObservableWatcher<T?>> by lazy { CopyOnWriteArrayList() }
   override var value: T?
     get() = parsedValue
     set(value) = TODO("Not yet implemented")
@@ -111,8 +113,9 @@ class ValidatedObservable<T>(private val observableValue: ObservableString, priv
     observableValue.addWatcher {sourceEvent -> validate(sourceEvent.newValue ?: "", sourceEvent.trigger) }
   }
 
-  override fun addWatcher(watcher: ObservableWatcher<T?>) {
+  override fun addWatcher(watcher: ObservableWatcher<T?>): Runnable {
     watchers.add(watcher)
+    return Runnable { watchers.remove(watcher) }
   }
 
   fun initialValidate() {

@@ -105,7 +105,11 @@ class BaselineDialog(private val myProject: IGanttProject, private val myUiFacad
 
     // Build the baseline color options pane with the JavaFX property pane builder.
     val colorOptions = myUiFacade.getGanttChart().getBaselineColorOptions()
-    val colorOptionsPane = properties(ourOptionLocalizer) {
+    // The color options belong to the chart, so we dispose the pane when the dialog is closed, otherwise the options
+    // keep updating its editors.
+    val colorOptionsDisposer = Disposer()
+    dlg.onClosed = { colorOptionsDisposer.dispose() }
+    val colorOptionsPane = properties(ourOptionLocalizer, colorOptionsDisposer) {
       title(
         RootLocalizer.formatText(
           OptionsPageBuilder.I18N.getCanonicalOptionGroupLabelKey(colorOptions)

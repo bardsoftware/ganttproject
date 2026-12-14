@@ -50,7 +50,7 @@ class LocalizationOptionPageProvider : OptionGroupsPageProvider("ui.localization
       }
       option is BooleanOption && option.id == DATE_FORMAT_SWITCH_ID -> {
         // The switch chooses between the default date format of the selected language and a custom one.
-        radio(option.asObservable()) {
+        radio(asObservable(option)) {
           yesLabel = RootLocalizer.formatText("option.$DATE_FORMAT_SWITCH_ID.label.yes")
           noLabel = RootLocalizer.formatText("option.$DATE_FORMAT_SWITCH_ID.label.no")
         }
@@ -131,37 +131,39 @@ private fun PropertyPaneBuilderImpl.createDateFormatEditor(option: ShortDateForm
       option.setValue(event.newValue, observable)
     }
   }
-  option.addChangeValueListener { event ->
+  onDispose(option.addChangeValueListener { event ->
     if (event.triggerID != observable && observable.value != event.newValue) {
       observable.set(event.newValue as String?, event.triggerID)
     }
-  }
+  })
   text(observable)
   // The editor watches the writable state of the observable property, so we set it once the editor is created.
-  observable.syncWritable(option)
+  syncWritable(observable, option)
 }
 
 /**
  * Creates a label that shows the current option value.
  */
-private fun createLiveLabel(option: GPOption<*>) = Label(option.value?.toString() ?: "").also { label ->
-  option.addChangeValueListener { event -> label.text = event.newValue?.toString() ?: "" }
-}
-
-private fun BooleanOption.asObservable() = ObservableBoolean(id, value == true).also { observable ->
-  observable.addWatcher { event ->
-    if (event.newValue != value) {
-      setValue(event.newValue, observable)
-    }
+private fun PropertyPaneBuilderImpl.createLiveLabel(option: GPOption<*>) =
+  Label(option.value?.toString() ?: "").also { label ->
+    onDispose(option.addChangeValueListener { event -> label.text = event.newValue?.toString() ?: "" })
   }
-  addChangeValueListener { event ->
-    if (event.triggerID != observable) {
-      observable.set(event.newValue == true, event.triggerID)
-    }
-  }
-}
 
-private fun ObservableProperty<*>.syncWritable(option: GPOption<*>) {
-  setWritable(option.isWritable)
-  option.isWritableProperty.addWatcher { event -> setWritable(event.newValue) }
+private fun PropertyPaneBuilderImpl.asObservable(option: BooleanOption) =
+  ObservableBoolean(option.id, option.value == true).also { observable ->
+    observable.addWatcher { event ->
+      if (event.newValue != option.value) {
+        option.setValue(event.newValue, observable)
+      }
+    }
+    onDispose(option.addChangeValueListener { event ->
+      if (event.triggerID != observable) {
+        observable.set(event.newValue == true, event.triggerID)
+      }
+    })
+  }
+
+private fun PropertyPaneBuilderImpl.syncWritable(observable: ObservableProperty<*>, option: GPOption<*>) {
+  observable.setWritable(option.isWritable)
+  onDispose(option.isWritableProperty.addWatcher { event -> observable.setWritable(event.newValue) })
 }

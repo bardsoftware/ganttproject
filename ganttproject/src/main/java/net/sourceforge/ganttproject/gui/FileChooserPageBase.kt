@@ -92,6 +92,8 @@ abstract class FileChooserPageBase protected constructor(
 
   override val component: Component? = null
   private var resetCenterPane: ()->Unit = {}
+  // Disposes the secondary options pane, which is rebuilt every time the center pane is reset.
+  private val secondaryOptionsDisposer = Disposer()
 
   override val fxComponent: Node by lazy {
     val root = BorderPane()
@@ -123,7 +125,8 @@ abstract class FileChooserPageBase protected constructor(
     resetCenterPane = {
       coroutineScope.launch {
         val addOptionsComponentSwing: Boolean = withContext(Dispatchers.JavaFx) {
-          val optionsComponentFx: Node? = createSecondaryOptionsPanelFx()
+          secondaryOptionsDisposer.dispose()
+          val optionsComponentFx: Node? = createSecondaryOptionsPanelFx(secondaryOptionsDisposer)
           root.center = vbox {
             add(properties(i18n) {
               if (allowMultipleChoice) {
@@ -288,7 +291,15 @@ abstract class FileChooserPageBase protected constructor(
     return myOptionsBuilder.buildPlanePage(this.optionGroups.toTypedArray())
   }
 
-  protected open fun createSecondaryOptionsPanelFx(): Node? = null
+  /**
+   * Creates the JavaFX pane with the secondary options. The property panes that show the options should be built
+   * with [disposer], which is disposed when the pane is rebuilt or when the wizard is closed.
+   */
+  protected open fun createSecondaryOptionsPanelFx(disposer: Disposer): Node? = null
+
+  override fun dispose() {
+    secondaryOptionsDisposer.dispose()
+  }
 
   protected abstract fun createFileFilter(): FileExtensionFilter?
 
