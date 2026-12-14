@@ -18,13 +18,16 @@
  */
 package net.sourceforge.ganttproject.gui.options
 
+import biz.ganttproject.FxUiComponent
 import biz.ganttproject.app.LocalizedString
+import biz.ganttproject.app.PropertyPaneBuilderImpl
 import biz.ganttproject.app.Localizer
 import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.properties
 import biz.ganttproject.core.option.EnumerationOption
 import biz.ganttproject.core.option.GPOption
 import biz.ganttproject.core.option.GPOptionGroup
+import javafx.scene.Node
 import javafx.scene.layout.Pane
 
 /**
@@ -40,7 +43,18 @@ import javafx.scene.layout.Pane
  * is expected to commit the option groups. Since GPOptionGroup.rollback does nothing, the page remembers the option
  * values it was created with, and the owner calls [restore] if the user cancels.
  */
-class OptionGroupsPageFx(groups: List<GPOptionGroup>, i18n: Localizer) {
+class OptionGroupsPageFx(
+  groups: List<GPOptionGroup>,
+  i18n: Localizer,
+  /**
+   * Builds the editor of an option that needs something other than the editor provided by
+   * [GPOption.visitPropertyPaneBuilder]. It receives the option and its localized label, and returns false if the
+   * option should get the default editor.
+   */
+  customEditor: PropertyPaneBuilderImpl.(option: GPOption<*>, label: String) -> Boolean = { _, _ -> false }
+) {
+  private val labelLocalizer = GroupLabelLocalizer(groups, i18n)
+
   @Suppress("UNCHECKED_CAST")
   private val initialValues: List<Pair<GPOption<Any?>, Any?>> =
     groups.flatMap { it.options.filter { option -> option.hasUi() } }.distinct().map { (it as GPOption<Any?>) to it.value }
@@ -51,6 +65,11 @@ class OptionGroupsPageFx(groups: List<GPOptionGroup>, i18n: Localizer) {
    *
    * @return true if any option value has actually changed, that is, if the owner needs to commit the groups.
    */
+  /**
+   * @return true if any option value differs from the value it had when this page was created.
+   */
+  fun isChanged(): Boolean = initialValues.any { (option, value) -> option.value != value }
+
   fun restore(): Boolean {
     var isChanged = false
     initialValues.forEach { (option, value) ->
@@ -62,7 +81,7 @@ class OptionGroupsPageFx(groups: List<GPOptionGroup>, i18n: Localizer) {
     return isChanged
   }
 
-  val node: Pane = properties(GroupLabelLocalizer(groups, i18n)) {
+  val node: Pane = properties(labelLocalizer) {
     var isFirstGroup = true
     groups.forEach { group ->
       val options = group.options.filter { it.hasUi() }
@@ -85,10 +104,59 @@ class OptionGroupsPageFx(groups: List<GPOptionGroup>, i18n: Localizer) {
           // Swing combo box would use.
           it.valueLocalizer = EnumerationOptionComboBoxModel.createGroupValueLocalizer(group)
         }
-        it.visitPropertyPaneBuilder(this)
+        if (!customEditor(it, labelLocalizer.formatText("${it.id}.label"))) {
+          it.visitPropertyPaneBuilder(this)
+        }
       }
     }
   }
+}
+
+/**
+ * Option page provider that shows its option groups in [OptionGroupsPageFx]. The page editors write the values
+ * into the options immediately, so the provider commits the groups when the settings dialog is applied and the page
+ * has changed any value, and restores the values that the options had when the page was built when the dialog is cancelled.
+ */
+abstract class OptionGroupsPageProvider(pageId: String) : OptionPageProviderBase(pageId), FxUiComponent {
+  // The page built in the currently open settings dialog, if the user opened this page there.
+  private var page: OptionGroupsPageFx? = null
+
+  protected abstract fun createPage(): OptionGroupsPageFx
+
+  override fun buildNode(): Node = createPage().also { page = it }.node
+
+  override fun commit() {
+    // If the page has not been built, or if no option value has changed, there is nothing to commit.
+    // Committing has side effects even if the values are the same, e.g. it applies the look and feel and
+    // the language, and repaints the charts.
+    val page = this.page ?: return
+    this.page = null
+    if (page.isChanged()) {
+      runCommit { commitGroups() }
+    }
+  }
+
+  override fun rollback() {
+    val page = this.page ?: return
+    this.page = null
+    runCommit {
+      if (page.restore()) {
+        onRestored()
+      }
+    }
+  }
+
+  /**
+   * Runs the code that commits or restores the option values. The default implementation runs it immediately.
+   */
+  protected open fun runCommit(code: () -> Unit) = code()
+
+  /**
+   * Called after rollback has written the initial values back into the options, if any value has changed.
+   */
+  protected open fun onRestored() {}
+
+  protected fun commitGroups() = super.commit()
 }
 
 /**

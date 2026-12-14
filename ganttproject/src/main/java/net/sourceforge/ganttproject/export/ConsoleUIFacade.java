@@ -236,6 +236,21 @@ public class ConsoleUIFacade implements UIFacade {
   }
 
   @Override
+  public GPOptionGroup getAppearanceOptions() {
+    return null;
+  }
+
+  @Override
+  public GPOptionGroup getLocalizationOptions() {
+    return null;
+  }
+
+  @Override
+  public GPOptionGroup getLogoOptions() {
+    return null;
+  }
+
+  @Override
   public void addOnUpdateComponentTreeUi(Runnable callback) {
   }
 

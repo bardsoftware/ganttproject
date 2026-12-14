@@ -90,6 +90,12 @@ interface PropertyPaneBuilder {
   fun <T> dropdown(property: ObservableChoice<T>, displayOptions: (DropdownDisplayOptions<T>.() -> Unit)? = null)
 
   /**
+   * Adds an editor for the given property with a single file: a text field with the path and a button that opens
+   * a file chooser, or a directory chooser if [FileDisplayOptions.isDirectory] is set.
+   */
+  fun file(property: ObservableFile, optionValues: (FileDisplayOptions.() -> Unit)? = null)
+
+  /**
    * Adds an editor for the given property with the list of files.
    */
   fun files(property: ObservableFiles, optionValues: (FileDisplayOptions.() -> Unit)? = null)
@@ -110,6 +116,11 @@ interface PropertyPaneBuilder {
   fun text(property: ObservableString, optionValues: (TextDisplayOptions.() -> Unit)? = null)
 
   /**
+   * Adds a font editor for the given property: a dropdown with the font families and a slider with the font sizes.
+   */
+  fun font(property: ObservableFont, options: (FontDisplayOptions.() -> Unit)? = null)
+
+  /**
    * Adds a date editor for the given property.
    */
   fun date(property: ObservableDate, options: (DateDisplayOptions.() -> Unit)? = null)
@@ -118,6 +129,11 @@ interface PropertyPaneBuilder {
    * Adds an integer editor for the given property.
    */
   fun numeric(property: ObservableInt, options: (IntDisplayOptions.() -> Unit)? = null)
+
+  /**
+   * Adds an editor of decimal numbers for the given property.
+   */
+  fun numeric(property: ObservableDouble)
 
   fun title(title: String)
 }
@@ -164,9 +180,12 @@ data class FileExtensionFilter(val description: String, val extensions: List<Str
  */
 data class FileDisplayOptions(
   var isSaveNotOpen: Boolean = false,
+  // If true, the editor chooses a directory rather than a file. Extension filters are ignored then.
+  var isDirectory: Boolean = false,
   var allowMultipleSelection: Boolean = false,
   var browseButtonText: String = "Browse...",
-  var chooserTitle: String = "Choose a file",
+  // If blank, the editor shows a generic title, which depends on whether it chooses a file or a directory.
+  var chooserTitle: String = "",
   val extensionFilters: MutableList<FileExtensionFilter> = mutableListOf())
   : PropertyDisplayOptions<File>()
 
@@ -197,6 +216,16 @@ data class DropdownDisplayOptions<E>(
  * Options for displaying color pickers in a property pane.
  */
 class ColorDisplayOptions : PropertyDisplayOptions<biz.ganttproject.core.chart.render.Style.Color?>()
+
+/**
+ * Options for displaying font editors in a property pane.
+ *
+ * @param defaultFamilyText the text shown in the family dropdown when the family is empty, which means the default
+ *   font. If it is null, the localized "default" text is shown.
+ */
+data class FontDisplayOptions(
+  var defaultFamilyText: String? = null
+) : PropertyDisplayOptions<FontSpec?>()
 
 /**
  * Options for displaying radio button groups in a property pane.
