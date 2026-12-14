@@ -128,6 +128,12 @@ interface WizardPage {
    * This is set to `false` when the page becomes inactive, that is, a user navigates to another page.
    */
   fun setActive(b: Boolean)
+
+  /**
+   * Called on the JavaFX thread when the wizard dialog is closed. The page releases the resources bound to its UI,
+   * e.g. removes the listeners that the options added to update the page editors.
+   */
+  fun dispose() {}
 }
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -214,6 +220,9 @@ private class WizardUiFx(private val ctrl: DialogController, private val model: 
         updatePage()
         ctrl.setSwingBackground()
         ctrl.resize()
+      }
+      ctrl.onClosed = {
+        pages.forEach { it.dispose() }
       }
   }
 

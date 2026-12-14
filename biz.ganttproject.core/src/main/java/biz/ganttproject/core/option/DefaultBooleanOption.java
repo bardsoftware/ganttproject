@@ -70,8 +70,8 @@ public class DefaultBooleanOption extends GPAbstractOption<Boolean> implements B
   }
 
   @Override
-  public void addWatcher(@NotNull Function1<? super @NotNull ObservableEvent<Boolean>, @NotNull Unit> watcher) {
-    super.addChangeValueListener(event -> {
+  public @NotNull Runnable addWatcher(@NotNull Function1<? super @NotNull ObservableEvent<Boolean>, @NotNull Unit> watcher) {
+    return super.addChangeValueListener(event -> {
       watcher.invoke(new ObservableEvent<>((Boolean) event.getOldValue(), (Boolean) event.getNewValue(), event.getTriggerID()));
     });
   }
@@ -89,13 +89,12 @@ public class DefaultBooleanOption extends GPAbstractOption<Boolean> implements B
     });
 
     // Sync changes from the option to the observable property.
-    // TODO(dbarashev): this listener is never removed, same as in DefaultColorOption.
-    addChangeValueListener(event -> {
+    builder.onDispose(addChangeValueListener(event -> {
       Boolean newValue = Boolean.TRUE.equals(event.getNewValue());
       if (!Objects.equals(observableBoolean.getValue(), newValue)) {
         observableBoolean.set(newValue, event.getTriggerID());
       }
-    });
+    }));
 
     builder.checkbox(observableBoolean, null);
 
@@ -103,12 +102,12 @@ public class DefaultBooleanOption extends GPAbstractOption<Boolean> implements B
     // The option may become read-only outside the JavaFX thread, e.g. when the update checker reads the setting that
     // forbids the updates.
     observableBoolean.setWritable(isWritable());
-    getIsWritableProperty().addWatcher(event -> {
+    builder.onDispose(getIsWritableProperty().addWatcher(event -> {
       FXThread.INSTANCE.runLater(() -> {
         observableBoolean.setWritable(event.getNewValue());
         return Unit.INSTANCE;
       });
       return Unit.INSTANCE;
-    });
+    }));
   }
 }

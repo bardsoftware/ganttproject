@@ -64,11 +64,12 @@ class ViewChartOptionsDialogAction(
       // its own action handler runs, so we check whether OK was clicked after the click is processed.
       dlg.onClosed = {
         Platform.runLater {
-          if (!isCommitted) {
-            SwingUtilities.invokeLater {
-              if (page.restore()) {
-                optionGroups.forEach { it.commit() }
-              }
+          val isCancelled = !isCommitted
+          // The option listeners are fired on the Swing thread, so we remove the page's listeners there too.
+          SwingUtilities.invokeLater {
+            page.dispose()
+            if (isCancelled && page.restore()) {
+              optionGroups.forEach { it.commit() }
             }
           }
         }

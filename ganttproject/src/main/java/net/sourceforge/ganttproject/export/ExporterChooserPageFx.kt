@@ -35,6 +35,9 @@ class ExporterChooserPageFx(exporters: List<Exporter>, private val model: Export
     "title.$index.help" to { LocalizedString("", DummyLocalizer)}
   )}.toMap()
 
+  // Disposes the exporter option panes when the wizard is closed. It must be initialized before the panes are built.
+  private val disposer = Disposer()
+
   private val optionPaneBuilder = OptionPaneBuilder<Exporter>().apply {
     this.i18n = MappingLocalizer(titles, DummyLocalizer::create)
     this.styleClass = "exporter-chooser-page"
@@ -51,11 +54,15 @@ class ExporterChooserPageFx(exporters: List<Exporter>, private val model: Export
   private fun buildCustomContent(exporter: Exporter): Node? {
     return if (exporter.options.options.isEmpty()) null
     else
-    properties(propertyLocalizer) {
+    properties(propertyLocalizer, disposer) {
       exporter.options.options.forEach {
         it.visitPropertyPaneBuilder(this)
       }
     }
+  }
+
+  override fun dispose() {
+    disposer.dispose()
   }
 
   override fun setActive(b: Boolean) {

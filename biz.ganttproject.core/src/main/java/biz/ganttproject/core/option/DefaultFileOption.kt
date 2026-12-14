@@ -45,18 +45,17 @@ open class DefaultFileOption(id: String) : DefaultStringOption(id), FileOption {
     }
 
     // Sync changes from the option to the observable property.
-    // TODO(dbarashev): this listener is never removed, same as in DefaultColorOption.
-    addChangeValueListener { event ->
+    builder.onDispose(addChangeValueListener { event ->
       if (event.triggerID != observableFile) {
         observableFile.set((event.newValue as String?).toFile(), event.triggerID)
       }
-    }
+    })
 
     builder.file(observableFile, displayOptions)
 
     // The editor watches the writable state of the observable property, so we set it once the editor is created.
     observableFile.setWritable(isWritable)
-    isWritableProperty.addWatcher { event -> observableFile.setWritable(event.newValue) }
+    builder.onDispose(isWritableProperty.addWatcher { event -> observableFile.setWritable(event.newValue) })
   }
 }
 

@@ -49,13 +49,12 @@ open class DefaultColorOption : GPAbstractOption<Color?>, ColorOption {
     }
 
     // Sync changes from the option to the observable property.
-    // TODO(dbarashev): fix this listener leak.
-    addChangeValueListener { evt ->
+    builder.onDispose(addChangeValueListener { evt ->
       val newValue = evt.newValue as Color?
       if (newValue != observableColor.value?.get()) {
         observableColor.set(newValue?.let { Style.Color.parse(getColor(it)) }, null)
       }
-    }
+    })
 
     builder.color(observableColor)
   }
