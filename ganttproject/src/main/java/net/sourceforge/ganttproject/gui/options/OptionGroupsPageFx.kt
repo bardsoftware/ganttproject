@@ -42,6 +42,9 @@ import javafx.scene.layout.Pane
  * The editors write the values into the options immediately, as the Swing page does, and the owner of the page
  * is expected to commit the option groups. Since GPOptionGroup.rollback does nothing, the page remembers the option
  * values it was created with, and the owner calls [restore] if the user cancels.
+ *
+ * The options add listeners to themselves to update the editors, so the owner must call [dispose] when the page
+ * is closed. Otherwise the options keep the page alive and keep updating its editors.
  */
 class OptionGroupsPageFx(
   groups: List<GPOptionGroup>,
@@ -58,6 +61,8 @@ class OptionGroupsPageFx(
   @Suppress("UNCHECKED_CAST")
   private val initialValues: List<Pair<GPOption<Any?>, Any?>> =
     groups.flatMap { it.options.filter { option -> option.hasUi() } }.distinct().map { (it as GPOption<Any?>) to it.value }
+
+  private lateinit var paneBuilder: PropertyPaneBuilderImpl
 
   /**
    * Writes the values the options had when this page was created back into the options. This fires the option
@@ -82,6 +87,7 @@ class OptionGroupsPageFx(
   }
 
   val node: Pane = properties(labelLocalizer) {
+    paneBuilder = this
     var isFirstGroup = true
     groups.forEach { group ->
       val options = group.options.filter { it.hasUi() }
@@ -110,6 +116,12 @@ class OptionGroupsPageFx(
       }
     }
   }
+
+  /**
+   * Removes the listeners that the options added to themselves for this page. Call it on the Swing thread, where
+   * the option listeners are fired, before [restore], so that restoring the values doesn't update the closed page.
+   */
+  fun dispose() = paneBuilder.dispose()
 }
 
 /**
@@ -131,8 +143,13 @@ abstract class OptionGroupsPageProvider(pageId: String) : OptionPageProviderBase
     // the language, and repaints the charts.
     val page = this.page ?: return
     this.page = null
-    if (page.isChanged()) {
-      runCommit { commitGroups() }
+    val isChanged = page.isChanged()
+    // The option listeners are fired where the groups are committed, so we remove the page's listeners there too.
+    runCommit {
+      page.dispose()
+      if (isChanged) {
+        commitGroups()
+      }
     }
   }
 
@@ -140,6 +157,7 @@ abstract class OptionGroupsPageProvider(pageId: String) : OptionPageProviderBase
     val page = this.page ?: return
     this.page = null
     runCommit {
+      page.dispose()
       if (page.restore()) {
         onRestored()
       }

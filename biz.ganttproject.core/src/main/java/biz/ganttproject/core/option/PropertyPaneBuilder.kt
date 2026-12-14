@@ -136,6 +136,13 @@ interface PropertyPaneBuilder {
   fun numeric(property: ObservableDouble)
 
   fun title(title: String)
+
+  /**
+   * Registers code that releases resources bound to the lifetime of the pane being built, e.g. removes
+   * the listeners that an option adds to itself to update its editor. The owner of the pane runs it when
+   * the pane is not needed anymore.
+   */
+  fun onDispose(disposer: Runnable)
 }
 
 enum class LabelPosition {

@@ -70,12 +70,11 @@ public class DefaultFontOption extends GPAbstractOption<FontSpec> implements Fon
     });
 
     // Sync changes from the option to the observable property.
-    // TODO(dbarashev): this listener is never removed, same as in DefaultColorOption.
-    addChangeValueListener(event -> {
+    builder.onDispose(addChangeValueListener(event -> {
       if (event.getTriggerID() != observableFont) {
         observableFont.set((FontSpec) event.getNewValue(), event.getTriggerID());
       }
-    });
+    }));
 
     builder.font(observableFont, null);
   }

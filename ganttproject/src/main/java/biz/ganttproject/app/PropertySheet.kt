@@ -74,6 +74,20 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
   internal val isEscCloseEnabled = SimpleBooleanProperty(true)
   internal val rowBuilders = mutableListOf<RowBuilder>()
   internal var onRequestFocus: (()->Unit)? = null
+  private val disposers = mutableListOf<Runnable>()
+
+  override fun onDispose(disposer: Runnable) {
+    disposers.add(disposer)
+  }
+
+  /**
+   * Runs the code registered with [onDispose]. Call it on the thread where the option values change,
+   * which is normally the Swing thread.
+   */
+  fun dispose() {
+    disposers.forEach { it.run() }
+    disposers.clear()
+  }
 
   fun stylesheet(stylesheet: String) {
     gridPane.stylesheets.add(stylesheet)

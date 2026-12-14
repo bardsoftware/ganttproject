@@ -221,8 +221,11 @@ public abstract class GPAbstractOption<T> implements GPOption<T> {
       }
     }
     private SortedSet<Entry> myListeners = Sets.newTreeSet();
+    // Entries are ordered by priority and then by ordinal, so ordinals must be unique even after some
+    // listeners are removed, otherwise a new entry may be considered equal to an existing one and dropped.
+    private int myNextOrdinal = 0;
     Runnable add(ChangeValueListener listener, int priority) {
-      final Entry e = new Entry(listener, myListeners.size(), priority);
+      final Entry e = new Entry(listener, myNextOrdinal++, priority);
       myListeners.add(e);
       return new Runnable() {
         @Override

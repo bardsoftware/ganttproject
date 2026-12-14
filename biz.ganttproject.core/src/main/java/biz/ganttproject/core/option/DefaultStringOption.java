@@ -56,13 +56,12 @@ public class DefaultStringOption extends GPAbstractOption<String> implements Str
     });
 
     // Sync changes from the option to the observable property.
-    // TODO(dbarashev): this listener is never removed, same as in DefaultColorOption.
-    addChangeValueListener(event -> {
+    builder.onDispose(addChangeValueListener(event -> {
       String newValue = (String) event.getNewValue();
       if (!Objects.equals(observableString.getValue(), newValue)) {
         observableString.set(newValue, event.getTriggerID());
       }
-    });
+    }));
 
     builder.text(observableString, isScreened() ? options -> {
       options.setScreened(true);

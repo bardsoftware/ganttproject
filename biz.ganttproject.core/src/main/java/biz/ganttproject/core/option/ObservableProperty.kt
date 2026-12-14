@@ -34,7 +34,11 @@ data class Completion(val posStart: Int, val posEnd: Int, val text: String, val 
 
 interface GPObservable<T> {
   var value: T
-  fun addWatcher(watcher: ObservableWatcher<T>)
+
+  /**
+   * Adds the watcher and returns the code that removes it.
+   */
+  fun addWatcher(watcher: ObservableWatcher<T>): Runnable
 }
 
 typealias ObservableWatcher<T> = (ObservableEvent<T>) -> Unit
@@ -56,8 +60,9 @@ class ObservableImpl<T>(initValue: T): GPObservable<T> {
     get() = mutableValue
     set(value) {set(value, null)}
 
-  override fun addWatcher(watcher: ObservableWatcher<T>) {
+  override fun addWatcher(watcher: ObservableWatcher<T>): Runnable {
     watchers.add(watcher)
+    return Runnable { watchers.remove(watcher) }
   }
 
   private fun firePropertyChanged(oldValue: T, newValue: T, trigger: Any?) {
