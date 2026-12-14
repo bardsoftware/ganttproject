@@ -19,6 +19,7 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 package biz.ganttproject.storage
 
 import biz.ganttproject.app.LocalizedString
+import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.core.option.BooleanOption
 import biz.ganttproject.core.option.DefaultBooleanOption
 import biz.ganttproject.core.option.DefaultFileOption
@@ -268,7 +269,16 @@ fun (ByteArray).checksum(): String {
   return Hashing.crc32c().hashBytes(this).toString()
 }
 
-val defaultLocalFolderOption = DefaultFileOption("defaultDirectory")
+val defaultLocalFolderOption = DefaultFileOption("defaultDirectory").also {
+  // Evaluated each time the editor is built, so the texts follow the current language.
+  it.displayOptions = {
+    isDirectory = true
+    chooserTitle = RootLocalizer.formatText("option.defaultDirectory.label")
+    browseButtonText = RootLocalizer.formatText("fileChooser.browse")
+    // Applies the textfield-with-button style to the Browse button in the settings dialog.
+    editorStyles.add("file-chooser")
+  }
+}
 val reopenLastFileOption: BooleanOption = DefaultBooleanOption("reopenLastFile", true)
 
 fun getDefaultLocalFolder(): File {

@@ -18,10 +18,8 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
  */
 package net.sourceforge.ganttproject.gui.options
 
-import biz.ganttproject.FxUiComponent
 import biz.ganttproject.app.i18n
 import biz.ganttproject.core.option.GPOptionGroup
-import javafx.scene.Node
 import net.sourceforge.ganttproject.chart.Chart
 import net.sourceforge.ganttproject.gui.UIFacade
 import javax.swing.SwingUtilities
@@ -31,34 +29,18 @@ import javax.swing.SwingUtilities
  */
 abstract class ChartOptionPageProvider(
   pageId: String, private val chart: (UIFacade) -> Chart
-) : OptionPageProviderBase(pageId), FxUiComponent {
-  // The page built in the currently open settings dialog, if the user opened this page there.
-  private var page: OptionGroupsPageFx? = null
-
+) : OptionGroupsPageProvider(pageId) {
   override fun getOptionGroups(): Array<GPOptionGroup> {
     return chart(uiFacade).getOptionGroups()
   }
 
-  override fun buildNode(): Node {
-    return OptionGroupsPageFx(optionGroups.toList(), chartOptionsLocalizer).also { page = it }.node
-  }
+  override fun createPage() = OptionGroupsPageFx(optionGroups.toList(), chartOptionsLocalizer)
 
-  override fun commit() {
-    page = null
-    // Committing the groups repaints the chart, which must happen on the Swing thread.
-    SwingUtilities.invokeLater(Runnable { super.commit() })
-  }
+  // Committing the groups repaints the chart, which must happen on the Swing thread.
+  override fun runCommit(code: () -> Unit) = SwingUtilities.invokeLater(code)
 
-  override fun rollback() {
-    val page = this.page ?: return
-    this.page = null
-    SwingUtilities.invokeLater(Runnable {
-      if (page.restore()) {
-        // Repaint the chart with the restored values.
-        super.commit()
-      }
-    })
-  }
+  // Repaint the chart with the restored values.
+  override fun onRestored() = commitGroups()
 }
 
 class GanttChartOptionPageProvider : ChartOptionPageProvider("ganttChart", { it.getGanttChart() })

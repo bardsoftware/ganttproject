@@ -18,6 +18,7 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
  */
 package biz.ganttproject.core.option;
 
+import biz.ganttproject.app.FXThread;
 import kotlin.Unit;
 import kotlin.jvm.functions.Function1;
 import org.jetbrains.annotations.NotNull;
@@ -97,5 +98,17 @@ public class DefaultBooleanOption extends GPAbstractOption<Boolean> implements B
     });
 
     builder.checkbox(observableBoolean, null);
+
+    // The editor watches the writable state of the observable property, so we set it once the editor is created.
+    // The option may become read-only outside the JavaFX thread, e.g. when the update checker reads the setting that
+    // forbids the updates.
+    observableBoolean.setWritable(isWritable());
+    getIsWritableProperty().addWatcher(event -> {
+      FXThread.INSTANCE.runLater(() -> {
+        observableBoolean.setWritable(event.getNewValue());
+        return Unit.INSTANCE;
+      });
+      return Unit.INSTANCE;
+    });
   }
 }

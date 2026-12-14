@@ -46,6 +46,8 @@ import java.text.NumberFormat
 import java.text.ParseException
 import java.text.ParsePosition
 import java.time.LocalDate
+import javafx.util.StringConverter
+import kotlin.math.roundToInt
 
 internal interface RowBuilder {
   fun build(grid: GridPane, rowNum: Int): Int
@@ -106,10 +108,10 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     })
   }
 
-  fun file(property: ObservableFile, optionValues: (FileDisplayOptions.()->Unit)? = null) {
+  override fun file(property: ObservableFile, optionValues: (FileDisplayOptions.()->Unit)?) {
     rowBuilders.add(run {
       val options = optionValues?.let { FileDisplayOptions().apply(it) } ?: FileDisplayOptions()
-      createOptionItem(property, createFileOptionEditor(property, options))
+      createOptionItem(property, createFileOptionEditor(property, options), options)
     })
   }
 
@@ -146,7 +148,7 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     })
   }
 
-  fun numeric(property: ObservableDouble) {
+  override fun numeric(property: ObservableDouble) {
     rowBuilders.add(run {
       createOptionItem(property, createDoubleOptionEditor(property))
     })
@@ -177,6 +179,11 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
       createOptionItem(property, createChoiceOptionEditor(property, options), options)
     })
   }
+  override fun font(property: ObservableFont, options: (FontDisplayOptions.() -> Unit)?) {
+    val displayOptions = options?.let { FontDisplayOptions().apply(it) }
+    rowBuilders.add(createOptionItem(property, createFontOptionEditor(property, displayOptions), displayOptions))
+  }
+
   override fun color(property: ObservableColor, options: (ColorDisplayOptions.() -> Unit)?) {
     val displayOptions = options?.let { ColorDisplayOptions().apply(it) }
     rowBuilders.add(createOptionItem(property, createColorOptionEditor(property), displayOptions))
@@ -212,6 +219,7 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
       is ObservableInt -> createIntOptionEditor(option)
       is ObservableDouble -> createDoubleOptionEditor(option)
       is ObservableColor -> createColorOptionEditor(option)
+      is ObservableFont -> createFontOptionEditor(option)
       is ObservableMoney -> createMoneyOptionEditor(option)
       is ObservableNumeric<*> -> error("Can't create editor for ObservableNumeric=${option.id}")
       is ObservableObject<*> -> error("Can't create editor for ObservableObject=${option.id}")
@@ -488,6 +496,61 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
       }
     }
   }
+  /**
+   * Creates a font editor: a dropdown with the font families and a slider with the font sizes.
+   */
+  private fun createFontOptionEditor(property: ObservableFont, displayOptions: FontDisplayOptions? = null): Node {
+    val sizes = FontSpec.Size.entries
+
+    // The current family may be missing from the list of the available families, e.g. the default "Dialog" is
+    // a logical font that JavaFX does not know. We add it, so that it is shown and can be chosen again.
+    // An empty family means the default font, and the dropdown shows it as the prompt text.
+    val familyList = FXCollections.observableArrayList(property.families)
+    property.value?.family?.takeIf { it.isNotBlank() && it !in familyList }?.let { familyList.add(0, it) }
+    val families = ComboBox(familyList).apply {
+      value = property.value?.family?.takeIf { it.isNotBlank() }
+      promptText = displayOptions?.defaultFamilyText ?: RootLocalizer.formatText("default")
+      maxWidth = Double.MAX_VALUE
+    }
+    val slider = Slider(0.0, sizes.lastIndex.toDouble(), (property.value?.size ?: FontSpec.Size.NORMAL).ordinal.toDouble()).apply {
+      majorTickUnit = 1.0
+      minorTickCount = 0
+      isSnapToTicks = true
+      isShowTickMarks = true
+      isShowTickLabels = true
+      labelFormatter = object : StringConverter<Double>() {
+        override fun toString(value: Double) =
+          sizes.getOrNull(value.roundToInt())?.let { property.sizeLabels[it] ?: it.name } ?: ""
+        override fun fromString(string: String) = 0.0
+      }
+    }
+    val editor = VBox(5.0, families, slider)
+
+    var isUpdatingEditors = false
+    val updateProperty = {
+      if (!isUpdatingEditors) {
+        // The slider value changes continuously while it is dragged, but the property gets only the snapped sizes,
+        // and the property ignores the values that are equal to the current one.
+        property.set(FontSpec(families.value ?: "", sizes[slider.value.roundToInt()]), editor)
+      }
+    }
+    families.valueProperty().addListener { _, _, _ -> updateProperty() }
+    slider.valueProperty().addListener { _, _, _ -> updateProperty() }
+    property.addWatcher { event ->
+      if (event.trigger != editor) {
+        isUpdatingEditors = true
+        try {
+          families.value = event.newValue?.family?.takeIf { it.isNotBlank() }
+          slider.value = (event.newValue?.size ?: FontSpec.Size.NORMAL).ordinal.toDouble()
+        } finally {
+          isUpdatingEditors = false
+        }
+      }
+    }
+    setupDisabled(property, editor.disableProperty())
+    return editor
+  }
+
   private fun createNoEditor(option: GPOption<*>) = Label(option.value?.toString())
 
 
