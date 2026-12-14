@@ -184,7 +184,8 @@ data class FileDisplayOptions(
   var isDirectory: Boolean = false,
   var allowMultipleSelection: Boolean = false,
   var browseButtonText: String = "Browse...",
-  var chooserTitle: String = "Choose a file",
+  // If blank, the editor shows a generic title, which depends on whether it chooses a file or a directory.
+  var chooserTitle: String = "",
   val extensionFilters: MutableList<FileExtensionFilter> = mutableListOf())
   : PropertyDisplayOptions<File>()
 
