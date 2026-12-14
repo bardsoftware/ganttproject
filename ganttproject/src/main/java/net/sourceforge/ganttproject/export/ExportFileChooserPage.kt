@@ -21,6 +21,7 @@ package net.sourceforge.ganttproject.export
 import biz.ganttproject.app.LocalizedString
 import biz.ganttproject.app.Localizer
 import biz.ganttproject.app.RootLocalizer
+import biz.ganttproject.app.Disposer
 import biz.ganttproject.app.properties
 import biz.ganttproject.core.option.FileExtensionFilter
 import biz.ganttproject.core.option.GPOption
@@ -117,11 +118,11 @@ internal class ExportFileChooserPage(
     return Ok(file)
   }
 
-  override fun createSecondaryOptionsPanelFx(): Node {
+  override fun createSecondaryOptionsPanelFx(disposer: Disposer): Node {
     val optionI18n = i18n.createWithRootKey("option")
     val optionGroupI18n = i18n
     return vbox {
-      add(properties(optionI18n) {
+      add(properties(optionI18n, disposer) {
         this.skip(2)
         myState.publishInWebOption.visitPropertyPaneBuilder(this)
         myState.exporter?.secondaryOptions?.forEach { optionGroup ->

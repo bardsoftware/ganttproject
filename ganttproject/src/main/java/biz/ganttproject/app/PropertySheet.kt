@@ -81,8 +81,8 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
   }
 
   /**
-   * Runs the code registered with [onDispose]. Call it on the thread where the option values change,
-   * which is normally the Swing thread.
+   * Runs the code registered with [onDispose]. Call it on the thread where the option listeners fire, that is,
+   * where the option values change.
    */
   fun dispose() {
     disposers.forEach { it.run() }
@@ -691,6 +691,38 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
  * }
  */
 fun properties(i18n: Localizer = RootLocalizer, code: PropertyPaneBuilderImpl.()->Unit): Pane = PropertySheetBuilder(i18n).pane(code).node
+
+/**
+ * Builds a property pane, as [properties] does, and adds the code that disposes the pane, see
+ * [PropertyPaneBuilderImpl.dispose], to [disposer]. The owner of the pane calls [Disposer.dispose] when the pane is
+ * not needed anymore, so that the options remove the listeners they added to update the pane editors.
+ */
+fun properties(i18n: Localizer = RootLocalizer, disposer: Disposer, code: PropertyPaneBuilderImpl.()->Unit): Pane =
+  properties(i18n) {
+    disposer.add { this.dispose() }
+    code()
+  }
+
+/**
+ * Collects the code that releases the resources bound to the lifetime of some UI, e.g. the property panes built with
+ * [properties], and runs it when the UI is not needed anymore.
+ */
+class Disposer {
+  private val disposers = mutableListOf<Runnable>()
+
+  fun add(disposer: Runnable) {
+    disposers.add(disposer)
+  }
+
+  /**
+   * Runs the collected code and forgets it, so the disposer can collect the code of the next UI.
+   */
+  fun dispose() {
+    val disposers = this.disposers.toList()
+    this.disposers.clear()
+    disposers.forEach { it.run() }
+  }
+}
 /**
  * Provides a small DSL for building a property sheet.
  */

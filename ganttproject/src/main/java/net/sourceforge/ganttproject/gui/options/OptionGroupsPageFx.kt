@@ -23,6 +23,7 @@ import biz.ganttproject.app.LocalizedString
 import biz.ganttproject.app.PropertyPaneBuilderImpl
 import biz.ganttproject.app.Localizer
 import biz.ganttproject.app.RootLocalizer
+import biz.ganttproject.app.Disposer
 import biz.ganttproject.app.properties
 import biz.ganttproject.core.option.EnumerationOption
 import biz.ganttproject.core.option.GPOption
@@ -62,7 +63,8 @@ class OptionGroupsPageFx(
   private val initialValues: List<Pair<GPOption<Any?>, Any?>> =
     groups.flatMap { it.options.filter { option -> option.hasUi() } }.distinct().map { (it as GPOption<Any?>) to it.value }
 
-  private lateinit var paneBuilder: PropertyPaneBuilderImpl
+  // Disposes the property pane, see [dispose]. It must be initialized before the pane is built.
+  private val disposer = Disposer()
 
   /**
    * Writes the values the options had when this page was created back into the options. This fires the option
@@ -86,8 +88,7 @@ class OptionGroupsPageFx(
     return isChanged
   }
 
-  val node: Pane = properties(labelLocalizer) {
-    paneBuilder = this
+  val node: Pane = properties(labelLocalizer, disposer) {
     var isFirstGroup = true
     groups.forEach { group ->
       val options = group.options.filter { it.hasUi() }
@@ -121,7 +122,7 @@ class OptionGroupsPageFx(
    * Removes the listeners that the options added to themselves for this page. Call it on the Swing thread, where
    * the option listeners are fired, before [restore], so that restoring the values doesn't update the closed page.
    */
-  fun dispose() = paneBuilder.dispose()
+  fun dispose() = disposer.dispose()
 }
 
 /**
