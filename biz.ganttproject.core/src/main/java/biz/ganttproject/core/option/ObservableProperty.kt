@@ -29,6 +29,7 @@ import javafx.util.StringConverter
 import java.io.File
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.concurrent.CopyOnWriteArrayList
 
 data class Completion(val posStart: Int, val posEnd: Int, val text: String, val displayText: String = text)
 
@@ -46,7 +47,9 @@ typealias ObservablePropertyValidator<T> = (ObservableEvent<T>)-> Result<T, Stri
 data class ObservableEvent<T>(val oldValue: T, val newValue: T, val trigger: Any?)
 
 class ObservableImpl<T>(initValue: T): GPObservable<T> {
-  private val watchers = mutableListOf<ObservableWatcher<T>>()
+  // Watchers may be added and removed on one thread while the changes are fired on another one, and a watcher may
+  // remove itself while it is being fired, so we iterate over a snapshot of the list.
+  private val watchers = CopyOnWriteArrayList<ObservableWatcher<T>>()
   var mutableValue: T = initValue
   fun set(newValue: T, trigger: Any? = null) {
     val oldValue = mutableValue

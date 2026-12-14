@@ -19,13 +19,14 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 package biz.ganttproject.core.option;
 
 import com.google.common.base.Preconditions;
-import com.google.common.collect.Sets;
 import org.jetbrains.annotations.Nullable;
 
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.util.Objects;
 import java.util.SortedSet;
+import java.util.concurrent.ConcurrentSkipListSet;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public abstract class GPAbstractOption<T> implements GPOption<T> {
   public abstract static class I18N {
@@ -220,12 +221,15 @@ public abstract class GPAbstractOption<T> implements GPOption<T> {
         return result != 0 ? result : this.ordinal - that.ordinal;
       }
     }
-    private SortedSet<Entry> myListeners = Sets.newTreeSet();
+    // Listeners may be added and removed on one thread, e.g. when an option editor is built or disposed, while
+    // the option fires the change events on another one, and a listener may also remove itself while it is being
+    // fired. The concurrent set never throws ConcurrentModificationException while it is being iterated.
+    private final SortedSet<Entry> myListeners = new ConcurrentSkipListSet<>();
     // Entries are ordered by priority and then by ordinal, so ordinals must be unique even after some
     // listeners are removed, otherwise a new entry may be considered equal to an existing one and dropped.
-    private int myNextOrdinal = 0;
+    private final AtomicInteger myNextOrdinal = new AtomicInteger();
     Runnable add(ChangeValueListener listener, int priority) {
-      final Entry e = new Entry(listener, myNextOrdinal++, priority);
+      final Entry e = new Entry(listener, myNextOrdinal.getAndIncrement(), priority);
       myListeners.add(e);
       return new Runnable() {
         @Override

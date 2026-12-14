@@ -46,6 +46,7 @@ import java.text.NumberFormat
 import java.text.ParseException
 import java.text.ParsePosition
 import java.time.LocalDate
+import net.sourceforge.ganttproject.GPLogger
 import javafx.util.StringConverter
 import kotlin.math.roundToInt
 
@@ -74,20 +75,17 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
   internal val isEscCloseEnabled = SimpleBooleanProperty(true)
   internal val rowBuilders = mutableListOf<RowBuilder>()
   internal var onRequestFocus: (()->Unit)? = null
-  private val disposers = mutableListOf<Runnable>()
+  private val disposer = Disposer()
 
   override fun onDispose(disposer: Runnable) {
-    disposers.add(disposer)
+    this.disposer.add(disposer)
   }
 
   /**
    * Runs the code registered with [onDispose]. Call it on the thread where the option listeners fire, that is,
    * where the option values change.
    */
-  fun dispose() {
-    disposers.forEach { it.run() }
-    disposers.clear()
-  }
+  fun dispose() = disposer.dispose()
 
   fun stylesheet(stylesheet: String) {
     gridPane.stylesheets.add(stylesheet)
@@ -715,14 +713,23 @@ class Disposer {
   }
 
   /**
-   * Runs the collected code and forgets it, so the disposer can collect the code of the next UI.
+   * Runs the collected code and forgets it, so the disposer can collect the code of the next UI. If some code
+   * throws an exception, the exception is logged and the rest of the code still runs.
    */
   fun dispose() {
     val disposers = this.disposers.toList()
     this.disposers.clear()
-    disposers.forEach { it.run() }
+    disposers.forEach {
+      try {
+        it.run()
+      } catch (ex: Exception) {
+        DISPOSER_LOGGER.error("Failed to dispose", exception = ex)
+      }
+    }
   }
 }
+
+private val DISPOSER_LOGGER = GPLogger.create("App.Disposer")
 /**
  * Provides a small DSL for building a property sheet.
  */
