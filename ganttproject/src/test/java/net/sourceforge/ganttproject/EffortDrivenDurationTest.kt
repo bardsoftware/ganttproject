@@ -24,14 +24,18 @@ import biz.ganttproject.core.time.CalendarFactory
 import biz.ganttproject.core.time.CalendarFactory.LocaleApi
 import biz.ganttproject.core.time.CalendarFactory.setLocaleApi
 import biz.ganttproject.core.time.impl.GPTimeUnitStack
+import net.sourceforge.ganttproject.action.resource.removeAssignment
 import net.sourceforge.ganttproject.io.GanttXMLSaver
 import net.sourceforge.ganttproject.resource.HumanResource
 import net.sourceforge.ganttproject.task.Task
+import net.sourceforge.ganttproject.resource.ResourceEvent
+import net.sourceforge.ganttproject.resource.ResourceView
 import net.sourceforge.ganttproject.task.algorithm.EffortDrivenTrigger
 import net.sourceforge.ganttproject.task.event.TaskListenerAdapter
 import net.sourceforge.ganttproject.task.event.TaskScheduleEvent
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import net.sourceforge.ganttproject.task.createEffort
@@ -138,7 +142,7 @@ class EffortDrivenDurationTest {
   }
 
   @Test
-  fun `deleting the assignment from the resource side, as the resource table does, follows`() {
+  fun `removing an assignment from the resource side, as the resource table does, follows`() {
     val task = task("10")
     val a = resource("a")
     val b = resource("b")
@@ -146,9 +150,33 @@ class EffortDrivenDurationTest {
     task.assign(b, 100f)
     assertEquals(5, task.days())
     val assignment = b.assignments.single()
-    assignment.delete()
-    task.assignmentCollection.deleteAssignment(assignment.resource)
-    assertEquals(10, task.days())
+    removeAssignment(assignment)
+    assertEquals(10, task.days(), "the removal has to derive the duration")
+    assertEquals(0, task.assignments.count { it.resource == b }, "the task side is gone")
+    assertEquals(0, b.assignments.count { it.task == task }, "the resource side is gone")
+  }
+
+  @Test
+  fun `removing an assignment reports the change only after both sides let go`() {
+    // Whoever listens to resourceAssignmentsChanged must not see the task still holding the assignment.
+    val task = task("10")
+    val a = resource("a")
+    task.assign(a, 100f)
+    assertTrue(task.days() > 0)
+    val assignment = a.assignments.single()
+    val seen = mutableListOf<Int>()
+    project.humanResourceManager.addView(object : ResourceView {
+      override fun resourceAdded(event: ResourceEvent?) {}
+      override fun resourcesRemoved(event: ResourceEvent?) {}
+      override fun resourceChanged(e: ResourceEvent?) {}
+      override fun resourceAssignmentsChanged(e: ResourceEvent?) {
+        seen.add(task.assignments.count { it.resource == a })
+      }
+      override fun resourceStructureChanged() {}
+      override fun resourceModelReset() {}
+    })
+    removeAssignment(assignment)
+    assertEquals(listOf(0), seen, "the change is reported once, with the task side already removed")
   }
 
   @Test
