@@ -23,6 +23,7 @@ import biz.ganttproject.core.model.task.ConstraintType
 import biz.ganttproject.core.time.CalendarFactory
 import biz.ganttproject.core.time.CalendarFactory.LocaleApi
 import biz.ganttproject.core.time.CalendarFactory.setLocaleApi
+import biz.ganttproject.core.time.impl.GPTimeUnitStack
 import net.sourceforge.ganttproject.io.GanttXMLSaver
 import net.sourceforge.ganttproject.resource.HumanResource
 import net.sourceforge.ganttproject.task.Task
@@ -185,14 +186,26 @@ class EffortDrivenDurationTest {
   }
 
   @Test
-  fun `no effort or zero effort keeps the duration`() {
+  fun `no effort keeps the duration`() {
+    // A task without an effort is a bug, there is nothing to derive from, so it keeps what it has.
     val none = task(null)
-    val zero = task("0")
-    val a = resource("a")
-    none.assign(a, 100f)
-    zero.assign(a, 100f)
+    none.assign(resource("a"), 100f)
     assertEquals(1, none.days())
-    assertEquals(1, zero.days())
+  }
+
+  @Test
+  fun `zero effort gives zero duration`() {
+    val zero = task("0")
+    zero.assign(resource("a"), 100f)
+    assertEquals(0, zero.days(), "a zero effort is zero days of work, not a duration to keep")
+  }
+
+  @Test
+  fun `the derived duration is in days even when the project counts in hours`() {
+    // Five days of effort must not become five hours. The derived length is built in the unit of the effort.
+    val task = task("5")
+    task.assign(resource("a"), 100f)
+    assertEquals(5f, task.duration.getLength(GPTimeUnitStack.DAY), "the derived duration is five working days")
   }
 
   private fun scheduleChangesOf(task: Task, action: () -> Unit): Int {

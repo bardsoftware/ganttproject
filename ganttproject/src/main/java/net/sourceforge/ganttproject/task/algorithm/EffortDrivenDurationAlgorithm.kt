@@ -19,6 +19,9 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 package net.sourceforge.ganttproject.task.algorithm
 
 import biz.ganttproject.core.time.TimeDuration
+import biz.ganttproject.core.time.TimeDurationImpl
+import biz.ganttproject.core.time.impl.GPTimeUnitStack
+import net.sourceforge.ganttproject.task.MutatorBase
 import net.sourceforge.ganttproject.task.ResourceAssignment
 import net.sourceforge.ganttproject.task.Task
 import net.sourceforge.ganttproject.task.TaskManager
@@ -37,20 +40,39 @@ fun availableDaysPerDay(assignment: ResourceAssignment): BigDecimal =
   BigDecimal(assignment.load.toString()).divide(BigDecimal(100))
 
 /**
- * Duration in working days of a task with the given effort and assignments, at least one day.
- * Returns null if nothing can be derived: no effort, or nothing available.
+ * Days of work the assignments make available to their task per day, i.e. the sum of their loads.
+ * Zero means that nothing can be derived from them.
  */
-fun effortDrivenDurationDays(effort: TimeDuration?, assignments: Array<ResourceAssignment>): Long? {
-  val effortDays = effort?.toDays()
-  if (effortDays == null || effortDays.signum() <= 0) {
-    return null
+fun availableDays(assignments: Array<ResourceAssignment>): BigDecimal =
+  assignments.fold(BigDecimal.ZERO) { sum, assignment -> sum.add(availableDaysPerDay(assignment)) }
+
+/**
+ * Whether a duration can be derived at all: the task has an effort and its assignments make something available.
+ * Asked by the callers before they call [effortDrivenDurationDays], which cannot answer either question.
+ */
+fun isDurationDerivable(effort: TimeDuration?, assignments: Array<ResourceAssignment>): Boolean =
+  effort != null && availableDays(assignments).signum() > 0
+
+/**
+ * Duration of a task with the given effort and assignments, at least one day, and zero for a zero effort.
+ * The duration is a number of working days, which is why it is built in days and not in the default unit of the
+ * project (a project whose default unit is an hour would otherwise derive five hours for five days of effort).
+ *
+ * The caller checks what this function cannot know: a task without an effort is a bug and is not derived at all,
+ * and a task whose assignments make nothing available has no duration to derive and keeps the one it has.
+ */
+fun effortDrivenDurationDays(effort: TimeDuration, assignments: Array<ResourceAssignment>): TimeDuration {
+  val effortDays = effort.toDays()
+  if (effortDays.signum() <= 0) {
+    return TimeDurationImpl(GPTimeUnitStack.DAY, 0f)
   }
-  val available = assignments.fold(BigDecimal.ZERO) { sum, assignment -> sum.add(availableDaysPerDay(assignment)) }
-  if (available.signum() <= 0) {
-    return null
+  val available = availableDays(assignments)
+  require(available.signum() > 0) {
+    "No duration can be derived without something available: ${assignments.size} assignments, " +
+      "effort ${effort.toDays()} days. The caller checks with isDurationDerivable."
   }
   val days = effortDays.divide(available, 6, RoundingMode.HALF_UP).setScale(0, RoundingMode.CEILING)
-  return maxOf(1L, days.toLong())
+  return TimeDurationImpl(GPTimeUnitStack.DAY, maxOf(1L, days.toLong()).toFloat())
 }
 
 /**
@@ -66,16 +88,22 @@ class EffortDrivenDurationAlgorithm(private val taskManager: TaskManager) : Algo
       if (!task.isEffortDriven || task.isMilestone || task.isSupertask) {
         continue
       }
-      val days = effortDrivenDurationDays(task.effort, task.assignments) ?: continue
-      val newDuration = taskManager.createLength(days)
+      // A task without an effort is a bug, not a task with a duration to derive; one whose assignments
+      // make nothing available keeps the duration it has. Both are the caller's check, not this function's.
+      val effort = task.effort ?: continue
+      if (!isDurationDerivable(effort, task.assignments)) {
+        continue
+      }
+      val newDuration = effortDrivenDurationDays(effort, task.assignments)
       val current = task.duration
       if (current.timeUnit == newDuration.timeUnit && current.length == newDuration.length) {
         continue
       }
-      task.createMutator().also {
-        it.setDuration(newDuration)
-        it.commit()
-      }
+      // The derived duration goes in through the internal mutator, which keeps a zero effort at zero days.
+      val mutator = task.createMutator() as? MutatorBase
+        ?: error("Task ${task.taskID} has no mutator which can take a derived duration: ${task::class.java}")
+      mutator.setDerivedDuration(newDuration)
+      mutator.commit()
     }
   }
 }
