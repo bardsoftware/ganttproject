@@ -344,13 +344,13 @@ internal open class MutatorImpl(
       return
     }
     val length = effortDrivenDurationDays(effort!!, taskImpl.assignments)
-    // Drop what was asked for, then ask for the derived duration the internal way: it moves the end along,
-    // and it is the one way in, because a zero effort gives zero days and setDuration refuses a zero length.
+    // Drop what was asked for, then ask for the derived duration the internal way: setDuration refuses it now,
+    // because a caller must not set the duration of an effort driven task. Moving the end along is its job.
     myDurationChange.clear()
     myEndChange.clear()
     setDerivedDuration(length)
     if (myStartChange.hasChange() && !myEndChange.hasChange()) {
-      // The derived duration may be the stored one, which setDerivedDuration takes for no change and leaves the end alone.
+      // The derived duration may be the stored one, which setDuration takes for no change and leaves the end alone.
       setEnd(CalendarFactory.createGanttCalendar(taskImpl.shiftDate(getStart().time, length)))
     }
   }
@@ -385,6 +385,11 @@ internal open class MutatorImpl(
   }
 
   override fun setDuration(length: TimeDuration) {
+    if (taskImpl.rejectsDurationChange()) {
+      // An effort driven task takes its duration from its effort, so what a caller asks for would be replaced at
+      // commit time anyway. Ignoring it here leaves the duration unchanged, as the request demands.
+      return
+    }
     // If duration of task was set to 0 or less do not change it
     if (length.length <= 0) {
       return
@@ -394,8 +399,8 @@ internal open class MutatorImpl(
 
   /**
    * Sets the duration the effort driven task derives from its effort and assignments, in the same commit and thus
-   * in the same undo step as the change which asked for it. It is the one way in for a derived duration, because
-   * a zero effort gives zero days and [setDuration] refuses a zero length.
+   * in the same undo step as the change which asked for it. This is the only way in for an effort driven task.
+   * A derived duration of zero is kept: a zero effort gives zero days of work.
    */
   override fun setDerivedDuration(length: TimeDuration) {
     require(length.length >= 0) { "A derived duration cannot be negative, it was $length" }

@@ -240,19 +240,44 @@ class EffortDrivenDurationTest {
   }
 
   @Test
-  fun `a duration set by hand is replaced while the flag is on`() {
-    val task = task("5")
-    task.assign(resource("a"), 100f)
-    task.createMutator().also { it.setDuration(project.taskManager.createLength(9)); it.commit() }
-    assertEquals(5, task.days())
-  }
-
-  @Test
   fun `a duration set by hand stays while the flag is off`() {
     val task = task("5", effortDriven = false)
     task.assign(resource("a"), 100f)
     task.createMutator().also { it.setDuration(project.taskManager.createLength(9)); it.commit() }
     assertEquals(9, task.days())
+  }
+
+  @Test
+  fun `a duration set by a caller is refused and leaves the derived one`() {
+    // Not replaced at commit time: refused at the moment it is asked for, so the duration never moves.
+    val task = task("5")
+    task.assign(resource("a"), 100f)
+    assertEquals(5, task.days())
+    task.createMutator().also { it.setDuration(project.taskManager.createLength(9)); it.commit() }
+    assertEquals(5, task.days(), "an effort driven task takes its duration from its effort")
+  }
+
+  @Test
+  fun `a duration set by a caller moves neither the end nor the start`() {
+    val task = task("5")
+    task.assign(resource("a"), 100f)
+    task.moveStartTo(9)
+    val start = task.start.time
+    val end = task.end.time
+    task.createMutator().also { it.setDuration(project.taskManager.createLength(9)); it.commit() }
+    assertEquals(start, task.start.time)
+    assertEquals(end, task.end.time, "a refused duration must not shift the end either")
+    assertEquals(5, task.days())
+  }
+
+  @Test
+  fun `setting the duration of an effort driven milestone is not refused`() {
+    // Dmitry's rule names milestones and supertasks as the tasks which keep their own duration.
+    val milestone = project.taskManager.newTaskBuilder().withName("m").build()
+    milestone.createMutator().also { it.setMilestone(true); it.commit() }
+    val before = milestone.days()
+    milestone.createMutator().also { it.setDuration(project.taskManager.createLength(3)); it.commit() }
+    assertEquals(before, milestone.days(), "master keeps the duration of a milestone")
   }
 
   @Test
