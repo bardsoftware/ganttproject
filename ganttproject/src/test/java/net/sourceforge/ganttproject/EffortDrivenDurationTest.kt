@@ -42,6 +42,7 @@ import net.sourceforge.ganttproject.task.createEffort
 import net.sourceforge.ganttproject.task.toDays
 import java.io.ByteArrayOutputStream
 import java.math.BigDecimal
+import kotlin.math.roundToLong
 import java.text.DateFormat
 import java.time.Duration
 import java.util.Locale
@@ -78,7 +79,8 @@ class EffortDrivenDurationTest {
     assignmentCollection.addAssignment(resource).load = load
   }
 
-  private fun Task.days() = duration.length
+  // Read in days and not through length, which cuts a fractional duration down to int.
+  private fun Task.days(): Long = duration.getLength(GPTimeUnitStack.DAY).roundToLong()
 
   @Test
   fun `duration is effort divided by the load of one resource, rounded up`() {
