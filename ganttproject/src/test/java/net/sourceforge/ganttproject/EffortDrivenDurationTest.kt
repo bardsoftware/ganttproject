@@ -315,13 +315,32 @@ class EffortDrivenDurationTest {
   }
 
   @Test
-  fun `a duration set by a caller is refused and leaves the derived one`() {
-    // Not replaced at commit time: refused at the moment it is asked for, so the duration never moves.
+  fun `a duration set by a caller is refused, not replaced at commit time`() {
+    // The difference is only visible where the derivation does not step in: a task without assignments has no
+    // duration to derive. A refusal leaves the stored one, a silent replacement by the commit would let 9 through
+    // because the commit has nothing to replace it with.
+    val task = task("5")
+    assertEquals(1, task.days())
+    task.createMutator().also { it.setDuration(project.taskManager.createLength(9)); it.commit() }
+    assertEquals(1, task.days(), "an effort driven task does not take a duration from a caller")
+  }
+
+  @Test
+  fun `a duration set by a caller is refused while the derived one is kept`() {
     val task = task("5")
     task.assign(resource("a"), 100f)
     assertEquals(5, task.days())
     task.createMutator().also { it.setDuration(project.taskManager.createLength(9)); it.commit() }
     assertEquals(5, task.days(), "an effort driven task takes its duration from its effort")
+  }
+
+  @Test
+  fun `a refused duration does not move the end`() {
+    // The end follows start and duration; a refused duration must not shift it, not even for a moment.
+    val task = task("5")
+    val end = task.end.time
+    task.createMutator().also { it.setDuration(project.taskManager.createLength(9)); it.commit() }
+    assertEquals(end, task.end.time)
   }
 
   @Test
