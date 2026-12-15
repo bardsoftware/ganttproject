@@ -27,6 +27,7 @@ import biz.ganttproject.core.time.impl.GPTimeUnitStack
 import net.sourceforge.ganttproject.io.GanttXMLSaver
 import net.sourceforge.ganttproject.resource.HumanResource
 import net.sourceforge.ganttproject.task.Task
+import net.sourceforge.ganttproject.task.algorithm.EffortDrivenTrigger
 import net.sourceforge.ganttproject.task.event.TaskListenerAdapter
 import net.sourceforge.ganttproject.task.event.TaskScheduleEvent
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -176,6 +177,44 @@ class EffortDrivenDurationTest {
   fun `a task without assignments keeps its duration`() {
     val task = task("5")
     assertEquals(1, task.days())
+  }
+
+  /**
+   * A task whose stored duration is not the derived one, so that every recalculation which happens is visible.
+   * Built with the events off: the assignment is there, but nothing derived the duration yet.
+   */
+  private fun taskWithStaleDuration(effort: String): Task {
+    project.taskManager.setEventsEnabled(false)
+    project.humanResourceManager.setEventsEnabled(false)
+    val task = task(effort)
+    task.assign(resource("a"), 100f)
+    project.taskManager.setEventsEnabled(true)
+    project.humanResourceManager.setEventsEnabled(true)
+    return task
+  }
+
+  @Test
+  fun `the trigger derives the durations when the assignments of a resource change`() {
+    val task = taskWithStaleDuration("5")
+    assertEquals(1, task.days())
+    EffortDrivenTrigger(project.taskManager).resourceAssignmentsChanged(null)
+    assertEquals(5, task.days(), "resourceAssignmentsChanged has to derive")
+  }
+
+  @Test
+  fun `the trigger leaves a removed resource alone, the assignments go first`() {
+    // A removed resource is unassigned before it is removed, and that is resourceAssignmentsChanged, not this.
+    val task = taskWithStaleDuration("5")
+    EffortDrivenTrigger(project.taskManager).resourcesRemoved(null)
+    assertEquals(1, task.days(), "resourcesRemoved has to be a no-op")
+  }
+
+  @Test
+  fun `the trigger leaves a changed resource alone`() {
+    // A renamed resource or another pay rate changes no load, so it cannot change the days available.
+    val task = taskWithStaleDuration("5")
+    EffortDrivenTrigger(project.taskManager).resourceChanged(null)
+    assertEquals(1, task.days(), "resourceChanged has to be a no-op")
   }
 
   @Test

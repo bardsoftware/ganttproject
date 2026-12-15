@@ -23,14 +23,16 @@ import net.sourceforge.ganttproject.resource.ResourceView
 import net.sourceforge.ganttproject.task.TaskManager
 
 /**
- * Derives durations of effort driven tasks when a change of resources can alter the days available to them:
- * assignments added, removed or given another load, a resource deleted.
+ * Derives the durations of effort driven tasks when the assignments of a resource change: one added, removed or
+ * given another load. That is the only change which can alter the days available to a task. A resource which is
+ * added matters only once it is assigned, and a resource which is removed is unassigned first, which is the very
+ * event handled here; the other handlers therefore have nothing to do.
  * Changes of the task itself are handled when its mutator is committed.
  */
 class EffortDrivenTrigger(private val taskManager: TaskManager) : ResourceView {
   override fun resourceAdded(event: ResourceEvent?) {}
-  override fun resourcesRemoved(event: ResourceEvent?) = recalculate()
-  override fun resourceChanged(e: ResourceEvent?) = recalculate()
+  override fun resourcesRemoved(event: ResourceEvent?) {}
+  override fun resourceChanged(e: ResourceEvent?) {}
   override fun resourceAssignmentsChanged(e: ResourceEvent?) = recalculate()
   override fun resourceStructureChanged() {}
   override fun resourceModelReset() {}
