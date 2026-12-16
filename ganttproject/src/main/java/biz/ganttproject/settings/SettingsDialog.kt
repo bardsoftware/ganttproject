@@ -55,6 +55,12 @@ data class OptionPageItem(
   val isHeader: Boolean = provider == null
 ): Item<OptionPageItem> {
 
+  /**
+   * Called on the JavaFX thread when the contents of a Swing page have been set, after the page node is created.
+   * The preferred size of the page is not known until then.
+   */
+  var onSwingContentReady: () -> Unit = {}
+
   val fxNode by lazy {
     provider?.let {
       if (it is FxUiComponent) {
@@ -64,6 +70,7 @@ data class OptionPageItem(
         SwingNode().also {
           SwingUtilities.invokeLater {
             it.content = OptionPageProviderPanel(provider, project, uiFacade).component
+            Platform.runLater { onSwingContentReady() }
           }
         }
       }
@@ -111,6 +118,12 @@ class OptionPageUi(
   }
 
   private fun showPageAndFit(item: OptionPageItem) {
+    // A Swing page gets its preferred size when its contents are set, which may happen after it is shown.
+    item.onSwingContentReady = {
+      if (borderPane.center === item.fxNode) {
+        fitWindowToContent()
+      }
+    }
     val page = item.fxNode
     val replacePage = {
       borderPane.center = page
