@@ -32,6 +32,7 @@ import javafx.application.Platform
 import javafx.event.ActionEvent
 import javafx.event.EventHandler
 import javafx.geometry.Insets
+import javafx.geometry.Rectangle2D
 import javafx.scene.Node
 import javafx.scene.Parent
 import javafx.scene.control.*
@@ -41,7 +42,6 @@ import javafx.scene.input.KeyCombination
 import javafx.scene.input.KeyEvent
 import javafx.scene.input.MouseEvent
 import javafx.scene.layout.*
-import javafx.scene.shape.Rectangle
 import javafx.stage.*
 import javafx.util.Duration
 import kotlinx.coroutines.Dispatchers
@@ -106,8 +106,8 @@ fun dialogFxBuild(owner: Window? = null, id: String? = null, contentBuilder: (Di
       dialogPane.scene.window.let { window ->
         dialogBuildApi.onShown = {
           id?.let(DialogPlacement::getBounds)?.let {
-            window.x = it.x
-            window.y = it.y
+            window.x = it.minX
+            window.y = it.minY
             window.width = it.width
             window.height = it.height
             dialogPane.prefWidth = it.width
@@ -119,7 +119,7 @@ fun dialogFxBuild(owner: Window? = null, id: String? = null, contentBuilder: (Di
           }
           id?.let {
             window.onHiding = EventHandler {
-              DialogPlacement.setBounds(id, Rectangle(window.x, window.y, window.width, window.height))
+              DialogPlacement.setBounds(id, Rectangle2D(window.x, window.y, window.width, window.height))
               dialogStack.removeLast()
             }
           }
@@ -752,9 +752,9 @@ fun createAlertBody(ex: Exception) = createAlertBody(ex.message ?: "")
 // ----------------------------------------------------------------------------
 // This object keeps the dialog window dimensions and position on the screen.
 object DialogPlacement {
-  private val id2bounds = mutableMapOf<String, Rectangle>()
-  fun getBounds(dialogId: String): Rectangle? = id2bounds[dialogId]
-  fun setBounds(dialogId: String, bounds: Rectangle) {
+  private val id2bounds = mutableMapOf<String, Rectangle2D>()
+  fun getBounds(dialogId: String): Rectangle2D? = id2bounds[dialogId]
+  fun setBounds(dialogId: String, bounds: Rectangle2D) {
     id2bounds[dialogId] = bounds
   }
 

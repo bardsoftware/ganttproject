@@ -105,12 +105,20 @@ public class DefaultEnumerationOption<T> extends GPAbstractOption<String> implem
     return myValueLocalizer;
   }
 
+  /**
+   * @return the value that the editor shows while this option has no value. It should be the value that
+   * the application actually uses in that case. The default implementation returns the first available value.
+   */
+  protected String getDefaultDisplayValue() {
+    return myValues.isEmpty() ? null : myValues.get(0);
+  }
+
   @Override
   public void visitPropertyPaneBuilder(PropertyPaneBuilder builder) {
     // Create an ObservableChoice from this enumeration option
     ObservableChoice<String> observableChoice = new ObservableChoice<>(
       getID(),
-      getValue() != null ? getValue() : (myValues.isEmpty() ? null : myValues.get(0)),
+      getValue() != null ? getValue() : getDefaultDisplayValue(),
       new ArrayList<>(myValues),
       new javafx.util.StringConverter<String>() {
         @Override
@@ -130,6 +138,10 @@ public class DefaultEnumerationOption<T> extends GPAbstractOption<String> implem
 
     // Sync changes from the observable choice to the enumeration option
     observableChoice.addWatcher(event -> {
+      // The choice shows the default value when the option value is reset to null, and this must not set the value.
+      if (event.getTrigger() == this) {
+        return null;
+      }
       if (!Objects.equals(getValue(), event.getNewValue())) {
         setValue(event.getNewValue());
       }
@@ -138,9 +150,9 @@ public class DefaultEnumerationOption<T> extends GPAbstractOption<String> implem
 
     // Sync changes from the enumeration option to the observable choice
     builder.onDispose(addChangeValueListener(event -> {
-      String newValue = (String) event.getNewValue();
+      String newValue = event.getNewValue() != null ? (String) event.getNewValue() : getDefaultDisplayValue();
       if (!Objects.equals(observableChoice.getValue(), newValue)) {
-        observableChoice.set(newValue, null);
+        observableChoice.set(newValue, this);
       }
     }));
 

@@ -21,6 +21,7 @@ package biz.ganttproject.settings
 import biz.ganttproject.FXUtil
 import biz.ganttproject.FxUiComponent
 import biz.ganttproject.app.DialogPaneExt
+import biz.ganttproject.app.DialogPlacement
 import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.app.dialog
 import biz.ganttproject.core.option.ObservableObject
@@ -31,6 +32,7 @@ import javafx.beans.property.BooleanProperty
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.collections.FXCollections
 import javafx.embed.swing.SwingNode
+import javafx.geometry.Rectangle2D
 import javafx.scene.Node
 import javafx.scene.control.DialogPane
 import javafx.scene.control.Label
@@ -45,6 +47,7 @@ import net.sourceforge.ganttproject.gui.options.model.OptionPageProvider
 import net.sourceforge.ganttproject.plugins.PluginManager
 import javax.swing.SwingUtilities
 import kotlin.math.max
+import kotlin.math.min
 
 data class OptionPageItem(
   override var title: String,
@@ -55,6 +58,12 @@ data class OptionPageItem(
   val isHeader: Boolean = provider == null
 ): Item<OptionPageItem> {
 
+  /**
+   * Called on the JavaFX thread when the contents of a Swing page have been set, after the page node is created.
+   * The preferred size of the page is not known until then.
+   */
+  var onSwingContentReady: () -> Unit = {}
+
   val fxNode by lazy {
     provider?.let {
       if (it is FxUiComponent) {
@@ -64,6 +73,7 @@ data class OptionPageItem(
         SwingNode().also {
           SwingUtilities.invokeLater {
             it.content = OptionPageProviderPanel(provider, project, uiFacade).component
+            Platform.runLater { onSwingContentReady() }
           }
         }
       }
@@ -111,6 +121,12 @@ class OptionPageUi(
   }
 
   private fun showPageAndFit(item: OptionPageItem) {
+    // A Swing page gets its preferred size when its contents are set, which may happen after it is shown.
+    item.onSwingContentReady = {
+      if (borderPane.center === item.fxNode) {
+        fitWindowToContent()
+      }
+    }
     val page = item.fxNode
     val replacePage = {
       borderPane.center = page
@@ -134,8 +150,12 @@ class OptionPageUi(
    * Grows the dialog window to the preferred size of its contents, keeping it within the screen.
    * The window is never made smaller than it currently is, so switching to a shorter page does not
    * shrink it and does not discard the size that the user has set.
+   *
+   * @param requestedBounds the bounds that have been requested for the window and may be not applied yet.
+   *   The window position and size properties are updated only when the window has actually moved or resized,
+   *   so right after the dialog restores its bounds they still have the old values.
    */
-  fun fitWindowToContent() {
+  fun fitWindowToContent(requestedBounds: Rectangle2D? = null) {
     val window = borderPane.scene?.window ?: return
     val dialogPane = generateSequence(borderPane.parent) { it.parent }.filterIsInstance<DialogPane>().firstOrNull()
       ?: return
@@ -147,19 +167,24 @@ class OptionPageUi(
     (dialogPane as? DialogPaneExt)?.buttonBar?.minWidth = Region.USE_PREF_SIZE
     dialogPane.applyCss()
     dialogPane.layout()
-    val previousWidth = window.width
-    val previousHeight = window.height
+    var x = requestedBounds?.minX ?: window.x
+    var y = requestedBounds?.minY ?: window.y
+    val previousWidth = requestedBounds?.width ?: window.width
+    val previousHeight = requestedBounds?.height ?: window.height
     window.sizeToScene()
-    window.width = max(previousWidth, window.width)
-    window.height = max(previousHeight, window.height)
+    var width = max(previousWidth, window.width)
+    var height = max(previousHeight, window.height)
 
-    val screen = Screen.getScreensForRectangle(window.x, window.y, window.width, window.height).firstOrNull()
-      ?: Screen.getPrimary()
+    val screen = Screen.getScreensForRectangle(x, y, width, height).firstOrNull() ?: Screen.getPrimary()
     val bounds = screen.visualBounds
-    if (window.width > bounds.width) window.width = bounds.width
-    if (window.height > bounds.height) window.height = bounds.height
-    if (window.x + window.width > bounds.maxX) window.x = max(bounds.minX, bounds.maxX - window.width)
-    if (window.y + window.height > bounds.maxY) window.y = max(bounds.minY, bounds.maxY - window.height)
+    width = min(width, bounds.width)
+    height = min(height, bounds.height)
+    if (x + width > bounds.maxX) x = max(bounds.minX, bounds.maxX - width)
+    if (y + height > bounds.maxY) y = max(bounds.minY, bounds.maxY - height)
+    window.x = x
+    window.y = y
+    window.width = width
+    window.height = height
   }
 }
 
@@ -172,7 +197,7 @@ class SettingsDialogFx @JvmOverloads constructor(
   private val isFitToPage: Boolean = false
 ) {
   fun showSettingsDialog() {
-    dialog(id = "settings", title = ourLocalizer.formatText(titleKey)) { dialogApi ->
+    dialog(id = DIALOG_ID, title = ourLocalizer.formatText(titleKey)) { dialogApi ->
       val listItems = FXCollections.observableArrayList(getPageProviders())
       val editItem = ObservableObject<OptionPageItem?>("", null)
       val dialogModel = ItemListDialogModel<OptionPageItem>(
@@ -227,9 +252,12 @@ class SettingsDialogFx @JvmOverloads constructor(
 
       dialogApi.setupButton(CancelAction.create("cancel") {})
       if (isFitToPage) {
-        // The first page is selected before the window is shown. Deferred, so that it runs after the window
-        // bounds are restored from the previous session.
-        dialogApi.onShown = { Platform.runLater { optionPageUi.fitWindowToContent() } }
+        // The first page is selected before the window is shown, so we fit it once the window is shown.
+        // Deferred, so that it runs after the dialog requests the bounds that the window had when it was closed
+        // last time. The window doesn't report these bounds until they are applied, so we pass them explicitly.
+        dialogApi.onShown = {
+          Platform.runLater { optionPageUi.fitWindowToContent(DialogPlacement.getBounds(DIALOG_ID)) }
+        }
       }
     }
   }
@@ -251,3 +279,4 @@ private val ourProviders = PluginManager.getExtensions("net.sourceforge.ganttpro
 OptionPageProvider::class.java)
 
 private val ourLocalizer = RootLocalizer
+private const val DIALOG_ID = "settings"

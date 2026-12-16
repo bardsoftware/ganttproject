@@ -278,6 +278,7 @@ val defaultLocalFolderOption = DefaultFileOption("defaultDirectory").also {
     // Applies the textfield-with-button style to the Browse button in the settings dialog.
     editorStyles.add("file-chooser")
   }
+  it.defaultFile = { getDefaultLocalFolder() }
 }
 val reopenLastFileOption: BooleanOption = DefaultBooleanOption("reopenLastFile", true)
 
