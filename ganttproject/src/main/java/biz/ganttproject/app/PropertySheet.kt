@@ -92,7 +92,8 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
   }
 
   fun title(title: LocalizedString) {
-    rowBuilders.add(LabelRowBuilder(title.value, "title"))
+    // The title is shown in a box that spans the whole pane width.
+    rowBuilders.add(LabelRowBuilder(title.value, "title", isFillWidth = true))
   }
 
   override fun title(title: String) = title(localizer.create(title))
@@ -641,9 +642,18 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     }
   }
 
-  inner class LabelRowBuilder(val text: String, val styleClass: String): RowBuilder {
+  inner class LabelRowBuilder(val text: String, val styleClass: String, val isFillWidth: Boolean = false): RowBuilder {
     override fun build(grid: GridPane, rowNum: Int): Int {
-      gridPane.add(Label(text).also { it.styleClass.add(styleClass) }, 0, rowNum, 2, 1)
+      val label = Label(text).also {
+        it.styleClass.add(styleClass)
+        if (isFillWidth) {
+          it.maxWidth = Double.MAX_VALUE
+        }
+        if (rowBuilders.firstOrNull() === this) {
+          it.styleClass.add("first")
+        }
+      }
+      gridPane.add(label, 0, rowNum, 2, 1)
       return rowNum
     }
   }
