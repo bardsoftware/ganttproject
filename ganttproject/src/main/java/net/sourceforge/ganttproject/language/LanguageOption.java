@@ -27,6 +27,21 @@ public abstract class LanguageOption extends DefaultEnumerationOption<Locale> im
 
   protected abstract void applyLocale(Locale locale);
 
+  /**
+   * If the language is not set, the application uses the default locale if there is a translation for it,
+   * and English otherwise, see biz.ganttproject.app.setLocale.
+   */
+  @Override
+  protected String getDefaultDisplayValue() {
+    GanttLanguage language = GanttLanguage.getInstance();
+    Locale locale = language.getLocale();
+    if (locale == null || !language.getAvailableLocales().contains(locale)) {
+      locale = Locale.ENGLISH;
+    }
+    String value = objectToString(locale);
+    return stringToObject(value) != null ? value : super.getDefaultDisplayValue();
+  }
+
   @Override
   public String getTagName() {
     return "language";

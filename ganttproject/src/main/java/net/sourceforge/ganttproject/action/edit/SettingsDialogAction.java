@@ -46,6 +46,6 @@ public class SettingsDialogAction extends GPAction {
     }
     //SettingsDialog2 dialog = new SettingsDialog2(myProject, myUiFacade, "settings.app.pageOrder", "settings.app");
     //dialog.show();
-    new SettingsDialogFx(myProject,myUiFacade, "settings.app.pageOrder", "settings.app").showSettingsDialog();
+    new SettingsDialogFx(myProject, myUiFacade, "settings.app.pageOrder", "settings.app", true).showSettingsDialog();
   }
 }

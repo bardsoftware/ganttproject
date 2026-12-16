@@ -33,11 +33,23 @@ open class DefaultFileOption(id: String) : DefaultStringOption(id), FileOption {
    */
   var displayOptions: (FileDisplayOptions.() -> Unit)? = null
 
+  /**
+   * Returns the file that the application uses while the path is empty. The editor shows it in place of
+   * the empty path, and it doesn't change the option value unless the user edits it.
+   */
+  var defaultFile: (() -> File?)? = null
+
+  private fun String?.toDisplayedFile() = toFile() ?: defaultFile?.invoke()
+
   override fun visitPropertyPaneBuilder(builder: PropertyPaneBuilder) {
-    val observableFile = ObservableFile(id, value.toFile())
+    val observableFile = ObservableFile(id, value.toDisplayedFile())
 
     // Sync changes from the observable property to the option.
     observableFile.addWatcher { event ->
+      // The editor shows the default file when the path is reset to empty, and this must not set the path.
+      if (event.trigger == observableFile) {
+        return@addWatcher
+      }
       val path = event.newValue?.path ?: ""
       if (path != (value ?: "")) {
         setValue(path, observableFile)
@@ -47,7 +59,7 @@ open class DefaultFileOption(id: String) : DefaultStringOption(id), FileOption {
     // Sync changes from the option to the observable property.
     builder.onDispose(addChangeValueListener { event ->
       if (event.triggerID != observableFile) {
-        observableFile.set((event.newValue as String?).toFile(), event.triggerID)
+        observableFile.set((event.newValue as String?).toDisplayedFile(), observableFile)
       }
     })
 

@@ -42,6 +42,18 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
     //-fx-font-weight: bold;
     -fx-font-size: 120%;
     -fx-font-family: "DejaVu Sans Condensed", sans-serif;
+    // The background is inset from the top, to separate the title from the controls above it.
+    // The top padding is the inset plus the padding inside the box.
+    -fx-padding: 1em 0.5em 0.25em 0.5em;
+    -fx-background-color: $gp-zebra-gray;
+    -fx-background-insets: 0.75em 0 0 0;
+    -fx-background-radius: 4;
+
+    // There are no controls above the title in the first row.
+    &.first {
+      -fx-padding: 0.25em 0.5em;
+      -fx-background-insets: 0;
+    }
   }
   .skip {
     -fx-font-size: 20%;
