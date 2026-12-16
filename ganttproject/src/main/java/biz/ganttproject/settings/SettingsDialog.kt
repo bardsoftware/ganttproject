@@ -32,12 +32,12 @@ import javafx.beans.property.BooleanProperty
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.collections.FXCollections
 import javafx.embed.swing.SwingNode
+import javafx.geometry.Rectangle2D
 import javafx.scene.Node
 import javafx.scene.control.DialogPane
 import javafx.scene.control.Label
 import javafx.scene.layout.BorderPane
 import javafx.scene.layout.Region
-import javafx.scene.shape.Rectangle
 import javafx.stage.Screen
 import net.sourceforge.ganttproject.IGanttProject
 import net.sourceforge.ganttproject.action.CancelAction
@@ -155,7 +155,7 @@ class OptionPageUi(
    *   The window position and size properties are updated only when the window has actually moved or resized,
    *   so right after the dialog restores its bounds they still have the old values.
    */
-  fun fitWindowToContent(requestedBounds: Rectangle? = null) {
+  fun fitWindowToContent(requestedBounds: Rectangle2D? = null) {
     val window = borderPane.scene?.window ?: return
     val dialogPane = generateSequence(borderPane.parent) { it.parent }.filterIsInstance<DialogPane>().firstOrNull()
       ?: return
@@ -167,8 +167,8 @@ class OptionPageUi(
     (dialogPane as? DialogPaneExt)?.buttonBar?.minWidth = Region.USE_PREF_SIZE
     dialogPane.applyCss()
     dialogPane.layout()
-    var x = requestedBounds?.x ?: window.x
-    var y = requestedBounds?.y ?: window.y
+    var x = requestedBounds?.minX ?: window.x
+    var y = requestedBounds?.minY ?: window.y
     val previousWidth = requestedBounds?.width ?: window.width
     val previousHeight = requestedBounds?.height ?: window.height
     window.sizeToScene()
