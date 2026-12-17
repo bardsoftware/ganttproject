@@ -290,7 +290,7 @@ class TaskTable(
       currentColumns = treeTable.columns.map { it.userData as ColumnList.Column }.toList(),
     )
     if (tableColumns.isNotEmpty()) {
-      treeTable.setColumns(tableColumns)
+      setColumns(tableColumns)
     }
     reload()
   }

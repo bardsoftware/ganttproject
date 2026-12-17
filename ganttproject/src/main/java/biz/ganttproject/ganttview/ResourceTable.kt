@@ -245,7 +245,7 @@ class ResourceTable(
       currentColumns = treeTable.columns.map { it.userData as ColumnList.Column }.toList(),
     )
     if (tableColumns.isNotEmpty()) {
-      treeTable.setColumns(tableColumns)
+      setColumns(tableColumns)
     }
   }
 

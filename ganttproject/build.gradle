@@ -92,6 +92,10 @@ jooq {
     }
 }
 
+test {
+    jvmArgs rootProject.ext.javaExportOptions
+}
+
 compileKotlin {
 }
 
