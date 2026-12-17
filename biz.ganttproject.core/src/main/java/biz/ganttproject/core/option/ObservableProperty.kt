@@ -39,7 +39,12 @@ interface GPObservable<T> {
   /**
    * Adds the watcher and returns the code that removes it.
    */
-  fun addWatcher(watcher: ObservableWatcher<T>): Runnable
+  fun registerWatcher(watcher: ObservableWatcher<T>): Runnable
+
+  /**
+   * Left for compatibility.
+   */
+  fun addWatcher(watcher: ObservableWatcher<T>) { registerWatcher(watcher) }
 }
 
 typealias ObservableWatcher<T> = (ObservableEvent<T>) -> Unit
@@ -63,7 +68,7 @@ class ObservableImpl<T>(initValue: T): GPObservable<T> {
     get() = mutableValue
     set(value) {set(value, null)}
 
-  override fun addWatcher(watcher: ObservableWatcher<T>): Runnable {
+  override fun registerWatcher(watcher: ObservableWatcher<T>): Runnable {
     watchers.add(watcher)
     return Runnable { watchers.remove(watcher) }
   }

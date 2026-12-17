@@ -70,7 +70,7 @@ public class DefaultBooleanOption extends GPAbstractOption<Boolean> implements B
   }
 
   @Override
-  public @NotNull Runnable addWatcher(@NotNull Function1<? super @NotNull ObservableEvent<Boolean>, @NotNull Unit> watcher) {
+  public @NotNull Runnable registerWatcher(@NotNull Function1<? super @NotNull ObservableEvent<Boolean>, @NotNull Unit> watcher) {
     return super.addChangeValueListener(event -> {
       watcher.invoke(new ObservableEvent<>((Boolean) event.getOldValue(), (Boolean) event.getNewValue(), event.getTriggerID()));
     });
@@ -102,7 +102,7 @@ public class DefaultBooleanOption extends GPAbstractOption<Boolean> implements B
     // The option may become read-only outside the JavaFX thread, e.g. when the update checker reads the setting that
     // forbids the updates.
     observableBoolean.setWritable(isWritable());
-    builder.onDispose(getIsWritableProperty().addWatcher(event -> {
+    builder.onDispose(getIsWritableProperty().registerWatcher(event -> {
       FXThread.INSTANCE.runLater(() -> {
         observableBoolean.setWritable(event.getNewValue());
         return Unit.INSTANCE;

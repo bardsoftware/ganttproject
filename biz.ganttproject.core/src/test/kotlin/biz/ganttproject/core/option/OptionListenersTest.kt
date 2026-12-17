@@ -80,7 +80,7 @@ class OptionListenersTest {
   fun `removed watcher is not called`() {
     val observable = ObservableString("observable", "")
     val calls = mutableListOf<String?>()
-    val remover = observable.addWatcher { calls.add(it.newValue) }
+    val remover = observable.registerWatcher { calls.add(it.newValue) }
 
     observable.value = "foo"
     remover.run()
@@ -94,7 +94,7 @@ class OptionListenersTest {
     val observable = ObservableString("observable", "")
     val calls = mutableListOf<String>()
     lateinit var removeA: Runnable
-    removeA = observable.addWatcher {
+    removeA = observable.registerWatcher {
       calls.add("A")
       removeA.run()
     }

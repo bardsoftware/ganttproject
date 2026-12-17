@@ -165,5 +165,5 @@ private fun PropertyPaneBuilderImpl.asObservable(option: BooleanOption) =
 
 private fun PropertyPaneBuilderImpl.syncWritable(observable: ObservableProperty<*>, option: GPOption<*>) {
   observable.setWritable(option.isWritable)
-  onDispose(option.isWritableProperty.addWatcher { event -> observable.setWritable(event.newValue) })
+  onDispose(option.isWritableProperty.registerWatcher { event -> observable.setWritable(event.newValue) })
 }

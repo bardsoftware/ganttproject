@@ -67,7 +67,7 @@ open class DefaultFileOption(id: String) : DefaultStringOption(id), FileOption {
 
     // The editor watches the writable state of the observable property, so we set it once the editor is created.
     observableFile.setWritable(isWritable)
-    builder.onDispose(isWritableProperty.addWatcher { event -> observableFile.setWritable(event.newValue) })
+    builder.onDispose(isWritableProperty.registerWatcher { event -> observableFile.setWritable(event.newValue) })
   }
 }
 

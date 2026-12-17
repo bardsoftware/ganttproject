@@ -110,10 +110,10 @@ class ValidatedObservable<T>(private val observableValue: ObservableString, priv
   val validationMessage = ObservableString("")
 
   init {
-    observableValue.addWatcher {sourceEvent -> validate(sourceEvent.newValue ?: "", sourceEvent.trigger) }
+    observableValue.addWatcher { sourceEvent -> validate(sourceEvent.newValue ?: "", sourceEvent.trigger) }
   }
 
-  override fun addWatcher(watcher: ObservableWatcher<T?>): Runnable {
+  override fun registerWatcher(watcher: ObservableWatcher<T?>): Runnable {
     watchers.add(watcher)
     return Runnable { watchers.remove(watcher) }
   }
