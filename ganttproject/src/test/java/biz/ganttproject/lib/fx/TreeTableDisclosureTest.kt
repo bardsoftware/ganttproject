@@ -107,7 +107,7 @@ class TreeTableDisclosureTest {
     override val tableModel = object : TableModel<String, BuiltinColumn> {
       override fun getValueAt(t: String, defaultColumn: BuiltinColumn): Any? = null
       override fun getValue(t: String, customProperty: CustomPropertyDefinition): Any? = null
-      override fun setValue(value: Any, node: String, property: BuiltinColumn) {}
+      override fun setValue(value: Any?, node: String, property: BuiltinColumn) {}
       override fun setValue(value: Any, node: String, column: CustomPropertyDefinition) {}
     }
     override val selectionKeeper = SelectionKeeper(
