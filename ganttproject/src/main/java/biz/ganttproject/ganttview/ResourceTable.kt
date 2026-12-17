@@ -229,7 +229,7 @@ class ResourceTable(
     return value?.toString() ?: ""
   }
 
-  override fun isTreeColumn(column: ResourceDefaultColumn): Boolean = ResourceDefaultColumn.NAME == column
+  override fun isTreeColumn(column: BuiltinColumn): Boolean = ResourceDefaultColumn.NAME == column
   override fun getCustomValues(node: ResourceTableNode): CustomPropertyHolder = when {
     node is ResourceNode -> node.resource.customValues
     node is AssignmentNode -> CustomPropertyHolder.EMPTY

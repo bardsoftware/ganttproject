@@ -212,7 +212,7 @@ abstract class BaseTreeTableComponent<NodeType, BuiltinColumnType: BuiltinColumn
     }
   }
 
-  abstract fun isTreeColumn(column: BuiltinColumnType): Boolean
+  abstract fun isTreeColumn(column: BuiltinColumn): Boolean
   abstract fun getCustomValues(node: NodeType): CustomPropertyHolder
   abstract fun loadDefaultColumns()
   protected abstract fun sync(keepFocus: Boolean = false)
@@ -243,11 +243,15 @@ abstract class BaseTreeTableComponent<NodeType, BuiltinColumnType: BuiltinColumn
    */
   protected fun setColumns(columns: List<TreeTableColumn<NodeType, out Any>>) {
     treeTable.setColumns(columns)
-    treeTable.treeColumn = columns.firstOrNull { column ->
-      column.isVisible && (column.userData as? ColumnList.Column)?.let { viewData ->
-        builtinColumns.find(viewData.id)?.let { isTreeColumn(it as BuiltinColumnType) }
-      } == true
-    }
+    val visibleBuiltins = columns.filter { it.isVisible && it.isEditable }.associateWith {
+      (it.userData as? ColumnList.Column)?.let { viewData ->
+        builtinColumns.find(viewData.id)
+      }
+    }.filterValues { it != null }
+
+    treeTable.treeColumn = visibleBuiltins.entries.firstOrNull { it.value?.let(::isTreeColumn) == true }?.key
+      ?: visibleBuiltins.entries.firstOrNull()?.key
+
   }
 
   protected abstract fun contextMenuActions(builder: MenuBuilder)

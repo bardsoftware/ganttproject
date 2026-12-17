@@ -50,6 +50,7 @@ import net.sourceforge.ganttproject.ProjectOpenActivityFactory
 import net.sourceforge.ganttproject.undo.GPUndoManager
 import org.easymock.EasyMock
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -116,12 +117,18 @@ class TreeTableDisclosureTest {
     fun installColumns(columns: List<TreeTableColumn<String, out Any>>) = setColumns(columns)
   }
 
-  private class Fixture(nameFirst: Boolean) {
+  /**
+   * @param columnOrder ids of the columns, in the order they are installed: "name", "id" and "begin" are
+   *   builtin columns ("id" is not editable), "custom" is a column which is not builtin.
+   * @param hidden ids of the columns which are installed hidden.
+   */
+  private class Fixture(private val columnOrder: List<String>, hidden: Set<String> = emptySet()) {
     val rootItem = TreeItem("root")
     val taskItem = TreeItem("task_0")
     val table: GPTreeTableView<String>
     val scene: Scene
-    val nameColumn: TreeTableColumn<String, String>
+    val columnsById: Map<String, TreeTableColumn<String, out Any>>
+    private val component: TestComponent
 
     init {
       taskItem.children.add(TreeItem("child"))
@@ -134,35 +141,55 @@ class TreeTableDisclosureTest {
 
       val nameStub = ColumnList.ColumnStub("name", "Name", true, 1, 187)
       val idStub = ColumnList.ColumnStub("id", "ID", true, 0, 20)
+      val beginStub = ColumnList.ColumnStub("begin", "Begin", true, 2, 80)
+      val customStub = ColumnList.ColumnStub("custom", "Custom", true, 3, 80)
       val nameBuiltin = TestBuiltinColumn(nameStub, editable = true)
       val idBuiltin = TestBuiltinColumn(idStub, editable = false)
+      val beginBuiltin = TestBuiltinColumn(beginStub, editable = true)
 
-      nameColumn = createTextColumn<String>("Name", { it }, { _, _ -> }).also {
-        it.prefWidth = 187.0
-        it.userData = nameStub
-      }
-      val idColumn = createIntegerColumn<String>("ID", { 1 }, { _, _ -> }).also {
-        it.prefWidth = 20.0
-        it.isEditable = false
-        it.userData = idStub
-      }
-      val columns = if (nameFirst) listOf(nameColumn, idColumn) else listOf(idColumn, nameColumn)
-      val component = TestComponent(table, BuiltinColumns(
+      columnsById = mapOf(
+        "name" to createTextColumn<String>("Name", { it }, { _, _ -> }).also {
+          it.prefWidth = 187.0
+          it.userData = nameStub
+        },
+        "id" to createIntegerColumn<String>("ID", { 1 }, { _, _ -> }).also {
+          it.prefWidth = 20.0
+          it.isEditable = false
+          it.userData = idStub
+        },
+        "begin" to createTextColumn<String>("Begin", { it }, { _, _ -> }).also {
+          it.prefWidth = 80.0
+          it.userData = beginStub
+        },
+        "custom" to createTextColumn<String>("Custom", { it }, { _, _ -> }).also {
+          it.prefWidth = 80.0
+          it.userData = customStub
+        }
+      )
+      component = TestComponent(table, BuiltinColumns(
         isZeroWidth = { false },
-        allColumns = { listOf(nameBuiltin, idBuiltin) }
+        allColumns = { listOf(nameBuiltin, idBuiltin, beginBuiltin) }
       ))
-      component.installColumns(columns)
+      val columns = reinstall(hidden)
 
-      table.prefWidth = 207.0
+      table.prefWidth = columns.filter { it.isVisible }.sumOf { it.prefWidth }
       table.prefHeight = 200.0
       val root = StackPane(table)
-      scene = Scene(root, 250.0, 250.0)
-      root.resize(250.0, 250.0)
+      scene = Scene(root, 400.0, 250.0)
+      root.resize(400.0, 250.0)
       root.applyCss()
       root.layout()
       root.applyCss()
       root.layout()
     }
+
+    /**
+     * Installs the columns again, in the same order, with the given columns hidden.
+     */
+    fun reinstall(hidden: Set<String>): List<TreeTableColumn<String, out Any>> =
+      columnOrder.map { id ->
+        columnsById.getValue(id).also { it.isVisible = id !in hidden }
+      }.also { component.installColumns(it) }
 
     /**
      * Emulates a primary mouse click at the center of the row's chevron. The click target is
@@ -215,12 +242,22 @@ class TreeTableDisclosureTest {
     }
   }
 
-  private fun runScenario(nameFirst: Boolean) {
+  /**
+   * @param expectedTreeColumn id of the expected tree column, or null if no tree column is expected.
+   * @param clickChevron whether to check that clicking the chevron expands the task.
+   */
+  private fun runScenario(
+    columnOrder: List<String>, hidden: Set<String> = emptySet(), expectedTreeColumn: String?,
+    clickChevron: Boolean = true
+  ) {
     lateinit var fixture: Fixture
-    onFx { fixture = Fixture(nameFirst) }
+    onFx { fixture = Fixture(columnOrder, hidden) }
     onFx {
-      assertEquals(fixture.nameColumn, fixture.table.treeColumn,
-        "the Name column should be the tree column regardless of the column order")
+      assertEquals(expectedTreeColumn?.let { fixture.columnsById.getValue(it) }, fixture.table.treeColumn,
+        "unexpected tree column for columns=$columnOrder hidden=$hidden")
+    }
+    if (!clickChevron) {
+      return
     }
     onFx { fixture.clickChevron() }
     onFx {
@@ -230,11 +267,38 @@ class TreeTableDisclosureTest {
 
   @Test
   fun `chevron expands task when Name is the first column`() {
-    runScenario(nameFirst = true)
+    runScenario(listOf("name", "id"), expectedTreeColumn = "name")
   }
 
   @Test
   fun `chevron expands task when a non-editable column is first`() {
-    runScenario(nameFirst = false)
+    runScenario(listOf("id", "name"), expectedTreeColumn = "name")
+  }
+
+  @Test
+  fun `first visible builtin column becomes the tree column when Name is hidden`() {
+    runScenario(listOf("custom", "begin", "id", "name"), hidden = setOf("name"), expectedTreeColumn = "begin")
+  }
+
+  @Test
+  fun `non-editable builtin columns are skipped when Name is hidden`() {
+    runScenario(listOf("id", "name", "begin"), hidden = setOf("name"), expectedTreeColumn = "begin")
+  }
+
+  @Test
+  fun `no tree column when no editable builtin column is visible`() {
+    // With no tree column, JavaFX puts the chevron in the first visible column. Here it is the
+    // non-editable ID column, whose cells are disabled, so the chevron is not clicked.
+    runScenario(listOf("id", "name", "begin"), hidden = setOf("name", "begin"),
+      expectedTreeColumn = null, clickChevron = false)
+  }
+
+  @Test
+  fun `tree column is reset when Name and other editable builtins get hidden`() {
+    lateinit var fixture: Fixture
+    onFx { fixture = Fixture(listOf("id", "name", "begin")) }
+    onFx { assertEquals(fixture.columnsById.getValue("name"), fixture.table.treeColumn) }
+    onFx { fixture.reinstall(hidden = setOf("name", "begin")) }
+    onFx { assertNull(fixture.table.treeColumn, "the hidden Name column must not stay the tree column") }
   }
 }
