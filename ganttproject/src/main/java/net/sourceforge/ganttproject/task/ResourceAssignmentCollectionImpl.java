@@ -90,6 +90,8 @@ class ResourceAssignmentCollectionImpl implements ResourceAssignmentCollection {
 
   @Override
   public void deleteAssignment(HumanResource resource) {
+    // Only the task side. Whoever removes an assignment has to remove the resource side too, and it is the resource
+    // side which reports the change; firing here would report a change while the task still held the assignment.
     myAssignments.remove(resource);
   }
 

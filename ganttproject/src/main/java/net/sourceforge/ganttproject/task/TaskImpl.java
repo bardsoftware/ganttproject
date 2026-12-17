@@ -587,6 +587,16 @@ public class TaskImpl implements Task {
     return myTaskHierarchyItem.hasNested();
   }
 
+  /**
+   * Whether a duration set by a caller has to be ignored instead of stored. An effort driven task takes its
+   * duration from its effort and assignments, so a duration asked for by a caller would be silently replaced at
+   * commit time; ignoring it here keeps the duration unchanged, as a milestone and a supertask keep theirs.
+   * The derived duration comes in through {@link MutatorBase#setDerivedDuration}, not through this check.
+   */
+  boolean rejectsDurationChange() {
+    return isEffortDriven && !isMilestone && !isSupertask();
+  }
+
   @Override
   public void setEnd(GanttCalendar end) {
     myEnd = end;
