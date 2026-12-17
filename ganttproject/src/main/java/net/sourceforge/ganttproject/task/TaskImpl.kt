@@ -149,8 +149,10 @@ internal class MutatorReentered(taskImpl: TaskImpl, private val delegate: Mutato
   }
 }
 
-// FieldChange treats null as "no change", so a nullable effort is wrapped to make clearing it a change.
+// FieldChange treats null as "no change", so nullable values are wrapped to make clearing them a change.
 private data class EffortValue(val effort: TimeDuration?)
+
+private data class TotalFloatValue(val totalFloat: Int?)
 
 data class EarliestStartValue(val startDate: GanttCalendar?, val isEnabled: Boolean)
 
@@ -168,6 +170,7 @@ internal open class MutatorImpl(
   private val effortChange = FieldChange(myPropertiesEventSender, EffortValue(taskImpl.effort))
   private val effortDrivenChange = FieldChange(myPropertiesEventSender, taskImpl.isEffortDriven)
   private val criticalFlagChange = FieldChange(myPropertiesEventSender, taskImpl.isCritical)
+  private val totalFloatChange = FieldChange(myPropertiesEventSender, TotalFloatValue(taskImpl.totalFloat))
   private val customPropertiesChange = FieldChange<CustomPropertyHolder>(myPropertiesEventSender, taskImpl.customValues.copyOf())
   private val expansionChange = FieldChange(myPropertiesEventSender, taskImpl.expand)
   private val milestoneChange = FieldChange(myPropertiesEventSender, taskImpl.isMilestone)
@@ -260,6 +263,10 @@ internal open class MutatorImpl(
       criticalFlagChange.ifChanged {
         taskImpl.isCritical = it
         taskUpdateBuilder?.setCritical(criticalFlagChange.oldValue, it)
+      }
+      totalFloatChange.ifChanged {
+        taskImpl.totalFloat = it.totalFloat
+        // no call to the taskUpdateBuilder: total float is derived from the schedule and is not kept in the DB
       }
       customPropertiesChange.ifChanged {
         taskImpl.customValues.importFrom(it)
@@ -362,6 +369,8 @@ internal open class MutatorImpl(
   override fun setCompletionPercentage(percentage: Int) { myCompletionPercentageChange.setValue(percentage) }
 
   override fun setCritical(critical: Boolean) { criticalFlagChange.setValue(critical) }
+
+  override fun setTotalFloat(totalFloat: Int?) { totalFloatChange.setValue(TotalFloatValue(totalFloat)) }
 
   override fun setCost(cost: Task.Cost) { costChange.setValue(cost) }
 

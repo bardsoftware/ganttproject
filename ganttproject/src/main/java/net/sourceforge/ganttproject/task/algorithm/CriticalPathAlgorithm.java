@@ -21,12 +21,25 @@ package net.sourceforge.ganttproject.task.algorithm;
 import biz.ganttproject.core.option.ObservableBoolean;
 import net.sourceforge.ganttproject.task.Task;
 
+import java.util.Map;
+
 public interface CriticalPathAlgorithm {
+  /**
+   * @param criticalTasks all tasks which are included in any critical path
+   * @param totalFloat how many working units of the default time unit each task can slip
+   *                   without moving the project end
+   */
+  record Result(Task[] criticalTasks, Map<Task, Integer> totalFloat) {}
+
+  Result calculate();
+
   /**
    * @return All tasks which are included in any critical path (if there are
    *         many of them).
    */
-  Task[] getCriticalTasks();
+  default Task[] getCriticalTasks() {
+    return calculate().criticalTasks();
+  }
   boolean isEnabled();
   void setEnabled(boolean value);
   ObservableBoolean getEnabledOption();

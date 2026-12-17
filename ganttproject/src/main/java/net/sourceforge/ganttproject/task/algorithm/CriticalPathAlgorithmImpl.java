@@ -19,6 +19,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 package net.sourceforge.ganttproject.task.algorithm;
 
 import biz.ganttproject.core.calendar.GPCalendarCalc;
+import biz.ganttproject.core.calendar.walker.WorkingUnitCounter;
 import net.sourceforge.ganttproject.GPLogger;
 import net.sourceforge.ganttproject.task.Task;
 import net.sourceforge.ganttproject.task.TaskManager;
@@ -104,12 +105,12 @@ public class CriticalPathAlgorithmImpl extends AlgorithmBase implements Critical
   }
 
   @Override
-  public Task[] getCriticalTasks() {
+  public Result calculate() {
     Date projectEnd = myTaskManager.getProjectEnd();
     Node fakeFinalNode = new Node(null, projectEnd, projectEnd, projectEnd, projectEnd, 0, null);
     Task[] tasks = myTaskManager.getTasks();
     if (tasks.length == 0) {
-      return tasks;
+      return new Result(tasks, Collections.emptyMap());
     }
     Map<Task, Node> task_node = createTaskNodeMap(tasks, fakeFinalNode);
     for (Node curNode : task_node.values()) {
@@ -120,7 +121,22 @@ public class CriticalPathAlgorithmImpl extends AlgorithmBase implements Critical
     LinkedHashSet<Task> result = new LinkedHashSet<Task>();
     Processor p = new Processor(task_node, fakeFinalNode);
     result.addAll(p.run());
-    return result.toArray(new Task[result.size()]);
+
+    Map<Task, Integer> totalFloat = new HashMap<>();
+    for (Node node : task_node.values()) {
+      if (node.lst != null) {
+        totalFloat.put(node.task, countWorkingUnits(node.est, node.lst));
+      }
+    }
+    return new Result(result.toArray(new Task[result.size()]), totalFloat);
+  }
+
+  private int countWorkingUnits(Date from, Date to) {
+    if (to.before(from)) {
+      return -countWorkingUnits(to, from);
+    }
+    var counter = new WorkingUnitCounter(myCalendar, myTaskManager.getConfig().getTimeUnitStack().getDefaultTimeUnit());
+    return counter.run(from, to).getLength();
   }
 
   private Map<Task, Node> createTaskNodeMap(Task[] tasks, Node deadlineNode) {
