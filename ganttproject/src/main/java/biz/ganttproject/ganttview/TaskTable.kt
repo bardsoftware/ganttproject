@@ -22,6 +22,7 @@ import biz.ganttproject.FXUtil
 import biz.ganttproject.app.*
 import biz.ganttproject.core.model.task.TaskDefaultColumn
 import biz.ganttproject.core.table.BaseTreeTableComponent
+import biz.ganttproject.core.table.BuiltinColumn
 import biz.ganttproject.core.table.ColumnList
 import biz.ganttproject.core.table.ColumnList.ColumnStub
 import biz.ganttproject.core.table.SelectionKeeper
@@ -235,7 +236,7 @@ class TaskTable(
     cell.alignment = Pos.CENTER_LEFT
   }
 
-  override fun isTreeColumn(column: TaskDefaultColumn) = column == TaskDefaultColumn.NAME
+  override fun isTreeColumn(column: BuiltinColumn) = column == TaskDefaultColumn.NAME
   override fun getCustomValues(node: Task): CustomPropertyHolder = node.customValues
 
   init {
@@ -290,7 +291,7 @@ class TaskTable(
       currentColumns = treeTable.columns.map { it.userData as ColumnList.Column }.toList(),
     )
     if (tableColumns.isNotEmpty()) {
-      treeTable.setColumns(tableColumns)
+      setColumns(tableColumns)
     }
     reload()
   }

@@ -32,6 +32,7 @@ import javafx.beans.property.ReadOnlyDoubleProperty
 import javafx.beans.property.SimpleObjectProperty
 import javafx.event.EventHandler
 import javafx.scene.control.TreeItem
+import javafx.scene.control.TreeTableColumn
 import javafx.scene.input.KeyCode
 import javafx.scene.input.KeyEvent
 import net.sourceforge.ganttproject.GPLogger
@@ -211,7 +212,7 @@ abstract class BaseTreeTableComponent<NodeType, BuiltinColumnType: BuiltinColumn
     }
   }
 
-  abstract fun isTreeColumn(column: BuiltinColumnType): Boolean
+  abstract fun isTreeColumn(column: BuiltinColumn): Boolean
   abstract fun getCustomValues(node: NodeType): CustomPropertyHolder
   abstract fun loadDefaultColumns()
   protected abstract fun sync(keepFocus: Boolean = false)
@@ -226,10 +227,31 @@ abstract class BaseTreeTableComponent<NodeType, BuiltinColumnType: BuiltinColumn
       if (newColumns.isNotEmpty()) {
         keepSelection {
           treeTable.reload(::sync, null)
-          treeTable.setColumns(newColumns)
+          setColumns(newColumns)
         }
       }
     }
+  }
+
+  /**
+   * Installs the columns and marks the tree column, that is, the column which shows the
+   * expand/collapse chevrons and the tree indentation. If it is not set explicitly, JavaFX
+   * paints the chevrons in the first visible column and expects clicks on them to be handled
+   * by the cells of that column. However, cells of non-editable columns are disabled and do
+   * not receive mouse clicks, so the chevrons become unclickable when such a column is first
+   * (issue #2917).
+   */
+  protected fun setColumns(columns: List<TreeTableColumn<NodeType, out Any>>) {
+    treeTable.setColumns(columns)
+    val visibleBuiltins = columns.filter { it.isVisible && it.isEditable }.associateWith {
+      (it.userData as? ColumnList.Column)?.let { viewData ->
+        builtinColumns.find(viewData.id)
+      }
+    }.filterValues { it != null }
+
+    treeTable.treeColumn = visibleBuiltins.entries.firstOrNull { it.value?.let(::isTreeColumn) == true }?.key
+      ?: visibleBuiltins.entries.firstOrNull()?.key
+
   }
 
   protected abstract fun contextMenuActions(builder: MenuBuilder)
