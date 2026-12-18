@@ -29,6 +29,7 @@ import com.bardsoftware.eclipsito.update.UpdateIntegrityChecker
 import com.bardsoftware.eclipsito.update.UpdateMetadata
 import com.bardsoftware.eclipsito.update.UpdateProgressMonitor
 import com.bardsoftware.eclipsito.update.Updater
+import javafx.geometry.Pos
 import javafx.scene.control.*
 import javafx.scene.layout.*
 import net.sourceforge.ganttproject.gui.UIFacade
@@ -172,7 +173,9 @@ internal class UpdateDialog(private val model: UpdateDialogModel) {
     }
 
     dialogApi.setContent(dialogContent)
-    dialogApi.setButtonPaneNode(installFromChannelUi.progressLabel)
+    dialogApi.setButtonPaneNode(StackPane(installFromChannelUi.progressLabel, installFromZipUi.progressLabel).also {
+      it.alignment = Pos.CENTER_LEFT
+    })
   }
 }
 
