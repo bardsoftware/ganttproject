@@ -157,14 +157,6 @@ public class ProjectSettingsPanel {
     return taDescr.getText();
   }
 
-  public String getTitle() {
-    return language.correctLabel(language.getText("project"));
-  }
-
-  public String getComment() {
-    return language.getText("settingsProject");
-  }
-
   public JComponent getComponent() {
     return myComponent;
   }

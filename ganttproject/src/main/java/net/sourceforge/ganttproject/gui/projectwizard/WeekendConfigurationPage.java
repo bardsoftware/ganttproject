@@ -270,9 +270,4 @@ public class WeekendConfigurationPage implements WizardPage {
       myRealCalendar.setOnlyShowWeekends(myRenderWeekendOption.getSelectedValue() == SchedulingEnum.SCHEDULE_ALL);
     }
   }
-
-  public boolean isChanged() {
-    return true;
-  }
-
 }
