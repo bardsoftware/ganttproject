@@ -48,9 +48,6 @@ class ProjectPropertiesAction extends GPAction {
     myUiFacade.getUndoManager().undoableEdit(getI18n(getID()), new Runnable() {
       @Override
       public void run() {
-//        SettingsDialog2 settingsDialog = new SettingsDialog2(myMainFrame.getProject(), myMainFrame.getUIFacade(),
-//            "settings.project.pageOrder", "project.properties.dialog.title");
-//        settingsDialog.show();
         new SettingsDialogFx(myProject, myUiFacade, "settings.project.pageOrder", "project.properties.dialog.title", true).showSettingsDialog();
       }
     });

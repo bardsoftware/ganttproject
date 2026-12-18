@@ -18,15 +18,12 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 package net.sourceforge.ganttproject.gui.options;
 
-import java.awt.Component;
-
 import biz.ganttproject.FxUiComponent;
 import biz.ganttproject.core.option.GPOptionGroup;
 import javafx.scene.Node;
 
 
 public class ProjectBasicOptionPageProvider extends OptionPageProviderBase implements FxUiComponent {
-  private ProjectSettingsPanel mySettingsPanel;
   private ProjectBasicOptionPageFx myFxPage;
 
   public ProjectBasicOptionPageProvider() {
@@ -39,19 +36,6 @@ public class ProjectBasicOptionPageProvider extends OptionPageProviderBase imple
   }
 
   @Override
-  public boolean hasCustomComponent() {
-    return true;
-  }
-
-  @Override
-  public Component buildPageComponent() {
-    mySettingsPanel = new ProjectSettingsPanel(getProject());
-    mySettingsPanel.initialize();
-    return OptionPageProviderBase.wrapContentComponent(mySettingsPanel.getComponent(), mySettingsPanel.getTitle(),
-        mySettingsPanel.getComment());
-  }
-
-  @Override
   public Node buildNode() {
     myFxPage = new ProjectBasicOptionPageFx(getProject());
     return myFxPage.getNode();
@@ -61,8 +45,6 @@ public class ProjectBasicOptionPageProvider extends OptionPageProviderBase imple
   public void commit() {
     if (myFxPage != null) {
       myFxPage.commit();
-    } else if (mySettingsPanel != null) {
-      mySettingsPanel.applyChanges(false);
     }
   }
 }
