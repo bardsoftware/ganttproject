@@ -18,25 +18,30 @@
  */
 package biz.ganttproject.platform
 
+import biz.ganttproject.FXUtil.launchFx
 import biz.ganttproject.app.Localizer
 import biz.ganttproject.app.PropertySheetBuilder
 import biz.ganttproject.core.option.FileExtensionFilter
 import biz.ganttproject.core.option.ObservableFile
 import biz.ganttproject.core.option.ObservableString
 import biz.ganttproject.core.option.ValidationException
+import biz.ganttproject.createLogger
 import biz.ganttproject.lib.fx.openInBrowser
 import biz.ganttproject.lib.fx.vbox
 import biz.ganttproject.platform.PgpUtil.verifyFile
-import com.github.michaelbull.result.Err
-import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.onFailure
+import com.github.michaelbull.result.onSuccess
 import com.github.michaelbull.result.runCatching
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.event.EventHandler
 import javafx.scene.control.Label
 import javafx.scene.layout.HBox
 import javafx.scene.text.Text
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.controlsfx.control.HyperlinkLabel
-import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 import org.eclipse.core.runtime.Platform as Eclipsito
 
 /**
@@ -45,7 +50,7 @@ import org.eclipse.core.runtime.Platform as Eclipsito
  * The file must match the signature.
  * This class provides a text area and a file path input, and provides validation that checks the signature.
  */
-class UpdateFromZip(private val model: UpdateDialogModel, localizer: Localizer) {
+class UpdateFromZip(private val model: UpdateDialogModel, private val localizer: Localizer) {
   private val paneTitle = localizer.formatText("zip.title")
   private val fileOption = ObservableFile("zip.file")
   private val signatureOption = ObservableString("zip.signature", validator = {sigValue ->
@@ -125,15 +130,48 @@ class UpdateFromZip(private val model: UpdateDialogModel, localizer: Localizer) 
     updateDisable()
   }
 
-  internal fun installUpdate(): Result<File?, Throwable> {
+  // Shown in the dialog button pane while the update is being installed.
+  internal val progressLabel = Label().also {
+    it.styleClass.add("progress")
+    it.isVisible = false
+  }
+
+  /**
+   * Installs the update from the chosen ZIP file in the background, showing a progress label meanwhile.
+   * On success, clears the input fields and switches the model to RESTART state.
+   */
+  internal fun installUpdate() {
     if (UpdateOptions.isUpdateForbidden) {
-      return Err(IllegalStateException("Installing updates is forbidden by the settings"))
+      onError("Installing updates is forbidden by the settings")
+      return
     }
-    return fileOption.value?.let {
-      runCatching {
-        Eclipsito.getUpdater().installUpdate(it).join()
+    val file = fileOption.value ?: run {
+      onError(localizer.formatText("zip.validation.file.empty"))
+      return
+    }
+    model.btnApplyDisabled.set(true)
+    onError(null)
+    progressLabel.text = localizer.formatText("zip.installProgress", file.name)
+    progressLabel.isVisible = true
+    launchFx {
+      val result = withContext(Dispatchers.IO) {
+        // An artificial delay, to let the user notice the progress label.
+        delay(1000.milliseconds)
+        runCatching {
+          Eclipsito.getUpdater().installUpdate(file)?.join()
+        }
       }
-    } ?: Err(IllegalStateException("File is missing"))
+      progressLabel.isVisible = false
+      result.onSuccess {
+        fileOption.value = null
+        signatureOption.value = ""
+        model.state = ApplyAction.RESTART
+      }.onFailure { ex ->
+        LOG.error("Failed to install update from {}", file, exception = ex)
+        onError(ex.getMeaningfulMessage())
+        model.btnApplyDisabled.set(false)
+      }
+    }
   }
 
   val disableApply = SimpleBooleanProperty(false)
@@ -150,3 +188,5 @@ class UpdateFromZip(private val model: UpdateDialogModel, localizer: Localizer) 
     }
   }
 }
+
+private val LOG = createLogger("App.Update.Zip")
