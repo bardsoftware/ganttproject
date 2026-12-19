@@ -36,8 +36,7 @@ class GanttDialogProperties(private val tasks: Array<GanttTask?>) {
 
         val okAction = OkAction.create("ok") {
             uiFacade.getUndoManager().undoableEdit(language.getText("properties.changed"), Runnable {
-                val mutator = taskPropertiesController.save()
-                mutator.commit()
+                taskPropertiesController.save()
                 try {
                     project.taskManager.getAlgorithmCollection().recalculateTaskScheduleAlgorithm.run()
                 } catch (e: TaskDependencyException) {
