@@ -55,18 +55,40 @@ class TaskPropertiesController(private val task: Task, roleManager: RoleManager,
 
   val validationErrors = FXCollections.observableArrayList<String>()
 
-  fun save(): TaskMutator =
-    task.createMutator().also { mutator ->
-      mainPropertiesPanel.save(mutator)
-      customPropertiesPanel.save {
-        mutator.setCustomProperties(it)
-      }
-      predecessorsPanel.commit()
-      resourcesPanel.commit(mutator)
-    }
+  /**
+   * Applies the changes made in the dialog to the task.
+   */
+  fun save() {
+    applyTaskChanges(task,
+      updateTask = { mutator ->
+        mainPropertiesPanel.save(mutator)
+        customPropertiesPanel.save {
+          mutator.setCustomProperties(it)
+        }
+        resourcesPanel.commit(mutator)
+      },
+      commitDependencies = predecessorsPanel::commit
+    )
+  }
 
   fun cancel() {
     customPropertiesPanel.cancel()
   }
 
+}
+
+/**
+ * Commits the task properties, including the dates, and then the dependencies. The order matters: a new dependency
+ * may reschedule the task, and the task mutator must not be open at that moment. Otherwise, the scheduler works with
+ * the stale task dates and fails, and the mutator then overwrites the rescheduled dates (see issue #2922).
+ *
+ * @param updateTask records the changes of the task properties in the mutator.
+ * @param commitDependencies commits the changes of the task dependencies.
+ */
+internal fun applyTaskChanges(task: Task, updateTask: (TaskMutator) -> Unit, commitDependencies: () -> Unit) {
+  task.createMutator().also { mutator ->
+    updateTask(mutator)
+    mutator.commit()
+  }
+  commitDependencies()
 }
