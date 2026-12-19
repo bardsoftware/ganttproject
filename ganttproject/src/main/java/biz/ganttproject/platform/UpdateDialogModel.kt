@@ -284,7 +284,9 @@ class UpdateDialogModel(
           errorText.set(ex.message ?: "Unknown error")
         }
       } finally {
-        btnApplyDisabled.set(false)
+        withContext(Dispatchers.JavaFx) {
+          btnApplyDisabled.set(false)
+        }
       }
     }
   }

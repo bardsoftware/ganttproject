@@ -113,6 +113,11 @@
           -fx-border-color: green;
           -fx-border-width: 0;
         }
+        // The message sits in the editor column, so it must be flush with the left edge of the fields.
+        .alert-embedded-box {
+          -fx-border-insets: 0;
+          -fx-background-insets: 0;
+        }
       }
       .apply-pane {
         @include vertical-space-top($vertical-space-small);

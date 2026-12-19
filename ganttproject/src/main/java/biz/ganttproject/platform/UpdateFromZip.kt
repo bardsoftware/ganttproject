@@ -19,8 +19,10 @@
 package biz.ganttproject.platform
 
 import biz.ganttproject.FXUtil.launchFx
+import biz.ganttproject.app.ErrorPane
 import biz.ganttproject.app.Localizer
 import biz.ganttproject.app.PropertySheetBuilder
+import biz.ganttproject.app.RootLocalizer
 import biz.ganttproject.core.option.FileExtensionFilter
 import biz.ganttproject.core.option.ObservableFile
 import biz.ganttproject.core.option.ObservableString
@@ -37,8 +39,6 @@ import javafx.beans.property.SimpleObjectProperty
 import javafx.beans.property.SimpleStringProperty
 import javafx.event.EventHandler
 import javafx.scene.control.Label
-import javafx.scene.layout.HBox
-import javafx.scene.text.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -58,6 +58,12 @@ class UpdateFromZip(private val model: UpdateDialogModel, private val localizer:
   private val zipModel = UpdateFromZipModel(localizer)
   private val paneTitle = localizer.formatText("zip.title")
 
+  // Shown in the editor column of the property sheet, below the signature field.
+  private val errorPane = ErrorPane().also {
+    it.boxStyleClass = "alert-embedded-box"
+    it.labelStyleClass = "alert-error"
+  }
+
   val propertySheet = PropertySheetBuilder(localizer).pane {
     file(zipModel.fileOption) {
       editorStyles.add("zip-file-chooser")
@@ -67,6 +73,8 @@ class UpdateFromZip(private val model: UpdateDialogModel, private val localizer:
       isMultiline = true
       editorStyles.add("zip-signature")
     }
+    // An empty label puts the message into the editor column, left-aligned with the fields.
+    custom(errorPane.fxNode, "")
   }
 
   val title = Label(paneTitle).apply {
@@ -76,41 +84,20 @@ class UpdateFromZip(private val model: UpdateDialogModel, private val localizer:
     it.styleClass.add("helpline")
     it.onAction = EventHandler { openInBrowser(MINOR_UPDATES_URL) }
   }
-  private val errorLabel = Text().also {
-    it.styleClass.addAll("alert-error")
-    it.wrappingWidth = 400.0
-  }
-  private val errorPane = HBox().also {
-    it.styleClass.addAll("alert-embedded-box")
-    it.children.add(errorLabel)
-  }
-
   // Shown in the dialog button pane while the update is being installed.
   internal val progressLabel = Label().also {
     it.styleClass.add("progress")
     it.isVisible = false
   }
 
-  private fun onError(it: String?) {
-    if (it == null) {
-      errorPane.isVisible = false
-      if (!errorPane.styleClass.contains("noerror")) {
-        errorPane.styleClass.add("noerror")
-      }
-      errorLabel.text = ""
-    }
-    else {
-      errorLabel.text = it
-      errorPane.isVisible = true
-      errorPane.styleClass.remove("noerror")
-    }
-  }
-
   private fun setupValidation() {
     propertySheet.validationErrors.subscribe {
       zipModel.setValidationErrors(propertySheet.validationErrors.values.toList())
     }
-    zipModel.errorText.subscribe(::onError)
+    zipModel.message.subscribe { msg ->
+      errorPane.clear()
+      msg?.let { errorPane.message(it.text, it.type) }
+    }
     zipModel.progressText.subscribe { text ->
       progressLabel.text = text ?: ""
       progressLabel.isVisible = text?.isNotBlank() ?: false
@@ -147,7 +134,6 @@ class UpdateFromZip(private val model: UpdateDialogModel, private val localizer:
       add(title)
       add(subtitle)
       add(this@UpdateFromZip.propertySheet.node)
-      add(errorPane)
       setupValidation()
     }
   }
@@ -166,13 +152,17 @@ internal enum class UpdateFromZipState {
   DONE
 }
 
+internal data class UpdateFromZipMessage(
+  val text: String, val type: ErrorPane.MessageType = ErrorPane.MessageType.ERROR
+)
+
 /**
  * Logic of installing a minor update from a ZIP file: the input values, their validation and the transitions between
  * the states of the process.
  */
 internal class UpdateFromZipModel(
   private val localizer: Localizer,
-  private val installer: (File) -> Unit = { file -> Eclipsito.getUpdater().installUpdate(file)?.join() }
+  private val installer: (File) -> Unit = { file -> Eclipsito.getUpdater().installUpdate(file).join() }
 ) {
   val fileOption = ObservableFile("zip.file")
   val signatureOption = ObservableString("zip.signature", validator = {sigValue ->
@@ -191,8 +181,8 @@ internal class UpdateFromZipModel(
   val stateProperty: ReadOnlyObjectProperty<UpdateFromZipState> get() = _stateProperty
   val state: UpdateFromZipState get() = _stateProperty.value
 
-  // Error message to show, or null if there is no error.
-  val errorText = SimpleStringProperty(null)
+  // Message to show, or null if there is nothing to show.
+  val message = SimpleObjectProperty<UpdateFromZipMessage?>(null)
   // Text of the progress label, or null if the progress label must be hidden.
   val progressText = SimpleStringProperty(null)
 
@@ -225,7 +215,10 @@ internal class UpdateFromZipModel(
     setState(UpdateFromZipState.AWAIT_FILE)
   }
 
-  fun setValidationErrors(errors: List<String>) {
+  internal fun setValidationErrors(errors: List<String>) {
+    if (state == UpdateFromZipState.UPDATING || state == UpdateFromZipState.DONE) {
+      return
+    }
     validationErrors = errors
     setState(stateFromInputs())
   }
@@ -237,7 +230,11 @@ internal class UpdateFromZipModel(
   }
 
   private fun setState(newState: UpdateFromZipState) {
-    errorText.set(validationErrors.takeIf { it.isNotEmpty() }?.joinToString(separator = "\n"))
+    message.set(validationErrors.takeIf { it.isNotEmpty() }?.let { errors ->
+      // An empty signature is not a mistake yet: the user just needs to paste it.
+      val type = if (signatureOption.value.isNullOrBlank()) ErrorPane.MessageType.WARNING else ErrorPane.MessageType.ERROR
+      UpdateFromZipMessage(errors.joinToString(separator = "\n"), type)
+    })
     when (newState) {
       UpdateFromZipState.AWAIT_FILE -> {
         fileOption.setWritable(true)
@@ -262,17 +259,17 @@ internal class UpdateFromZipModel(
    */
   fun installUpdate() {
     if (UpdateOptions.isUpdateForbidden) {
-      errorText.set("Installing updates is forbidden by the settings")
+      message.set(UpdateFromZipMessage(RootLocalizer.formatText("platform.update.forbidden")))
       return
     }
     if (state != UpdateFromZipState.READY) {
       return
     }
     val file = fileOption.value ?: run {
-      errorText.set(localizer.formatText("zip.validation.file.empty"))
+      message.set(UpdateFromZipMessage(localizer.formatText("zip.validation.file.empty")))
       return
     }
-    errorText.set(null)
+    message.set(null)
     progressText.set(localizer.formatText("zip.installProgress", file.name))
     setState(UpdateFromZipState.UPDATING)
     launchFx {
@@ -292,7 +289,7 @@ internal class UpdateFromZipModel(
       }.onFailure { ex ->
         LOG.error("Failed to install update from {}", file, exception = ex)
         setState(stateFromInputs())
-        errorText.set(ex.getMeaningfulMessage())
+        message.set(UpdateFromZipMessage(ex.getMeaningfulMessage()))
       }
     }
   }
