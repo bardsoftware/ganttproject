@@ -53,7 +53,7 @@ import biz.ganttproject.platform.UpdateDialogLocalizationKeys as Keys
 import org.eclipse.core.runtime.Platform as Eclipsito
 
 internal enum class ApplyAction {
-  UP_TO_DATE, INSTALL_FROM_CHANNEL, INSTALL_FROM_ZIP, VALID_ZIP_SELECTED, DOWNLOAD_MAJOR, RESTART
+  UP_TO_DATE, INSTALL_FROM_CHANNEL, INSTALL_FROM_ZIP, DOWNLOAD_MAJOR, RESTART
 }
 
 typealias InstallProgressMonitor = (Int)->Unit
@@ -110,6 +110,10 @@ class UpdateDialogModel(
 
   val btnCloseText = SimpleStringProperty(localizer.formatText("close"))
   val btnToggleSourceText = SimpleStringProperty("")
+  // The ZIP update source disables the toggle button while an update is being installed.
+  val btnToggleSourceDisabled = SimpleBooleanProperty(false)
+  // Set when some update has been installed. Nothing else can be installed until the application restarts.
+  private var isRestartRequired = false
 
   val errorText = ObservableString("", "")
   private val coroutineScope = CoroutineScope(EmptyCoroutineContext)
@@ -124,27 +128,30 @@ class UpdateDialogModel(
         }
         ApplyAction.INSTALL_FROM_CHANNEL -> {
           btnApplyText.value = localizer.formatText(Keys.BUTTON_OK)
+          // The apply button may have been disabled by the ZIP update source.
+          btnApplyDisabled.set(!hasMinorUpdates || isRestartRequired)
+          btnToggleSourceDisabled.set(false)
           btnCloseText.value = localizer.formatText("button.close_skip")
           stateTitleProperty.value = "Maintenance Updates"
           btnToggleSourceText.value = localizer.formatText(Keys.INSTALL_FROM_ZIP)
         }
         ApplyAction.INSTALL_FROM_ZIP -> {
+          // The apply button and the toggle button are driven by the ZIP update source UI.
           btnApplyText.value = localizer.formatText(Keys.BUTTON_OK)
           btnToggleSourceText.value = localizer.formatText(Keys.INSTALL_FROM_CHANNEL)
         }
         ApplyAction.RESTART -> {
+          isRestartRequired = true
           btnApplyDisabled.set(true)
+          btnToggleSourceDisabled.set(false)
           btnCloseText.value = localizer.formatText("close")
         }
         ApplyAction.DOWNLOAD_MAJOR -> {
           btnApplyText.value = localizer.formatText(Keys.MAJOR_UPDATE_DOWNLOAD)
+          btnApplyDisabled.set(false)
+          btnToggleSourceDisabled.set(false)
           btnToggleSourceText.value = localizer.formatText(Keys.INSTALL_FROM_ZIP)
           stateTitleProperty.value = ""
-        }
-        ApplyAction.VALID_ZIP_SELECTED -> {
-          btnApplyText.value = localizer.formatText(Keys.BUTTON_OK)
-          btnApplyDisabled.set(false)
-          btnToggleSourceText.value = localizer.formatText(Keys.INSTALL_FROM_CHANNEL)
         }
       }
       field = value
@@ -215,7 +222,11 @@ class UpdateDialogModel(
 
   fun setupToggleSourceButton(button: Button) {
     button.textProperty().bind(btnToggleSourceText)
-    button.isDisable = UpdateOptions.isUpdateForbidden
+    if (UpdateOptions.isUpdateForbidden) {
+      button.isDisable = true
+    } else {
+      button.disableProperty().bind(btnToggleSourceDisabled)
+    }
     button.addEventFilter(ActionEvent.ACTION) {
       it.consume()
       if (UpdateOptions.isUpdateForbidden) {
@@ -235,7 +246,7 @@ class UpdateDialogModel(
       ApplyAction.INSTALL_FROM_CHANNEL -> {
         applyMinorUpdates()
       }
-      ApplyAction.INSTALL_FROM_ZIP, ApplyAction.VALID_ZIP_SELECTED -> {
+      ApplyAction.INSTALL_FROM_ZIP -> {
         installFromZip()
       }
       ApplyAction.RESTART -> {
@@ -271,9 +282,8 @@ class UpdateDialogModel(
       } catch (ex: Exception) {
         withContext(Dispatchers.JavaFx) {
           errorText.set(ex.message ?: "Unknown error")
+          btnApplyDisabled.set(false)
         }
-      } finally {
-        btnApplyDisabled.set(false)
       }
     }
   }
