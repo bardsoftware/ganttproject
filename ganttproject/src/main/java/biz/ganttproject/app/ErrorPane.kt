@@ -66,7 +66,7 @@ class ErrorPane {
       errorPane.isVisible = true
       errorPane.styleClass.remove("noerror")
       errorPane.styleClass.add(messageType.name.lowercase())
-      errorPane.walkTree { it.printCss() }
+      //errorPane.walkTree { it.printCss() }
       hasErrorsProperty.value = true
     }
   }
