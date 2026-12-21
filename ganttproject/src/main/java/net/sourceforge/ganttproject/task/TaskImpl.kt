@@ -29,6 +29,7 @@ import net.sourceforge.ganttproject.storage.ProjectDatabaseException
 import net.sourceforge.ganttproject.task.algorithm.ShiftTaskTreeAlgorithm
 import java.awt.Color
 import java.math.BigDecimal
+import kotlin.concurrent.withLock
 
 class CostStub(private val value: BigDecimal, private val isCalculated: Boolean): Task.Cost {
   override fun getValue() = value
@@ -106,7 +107,7 @@ internal fun createMutatorFixingDuration(myManager: TaskManagerImpl, task: TaskI
   return object : MutatorImpl(myManager, task, taskUpdateBuilder) {
     override fun setStart(start: GanttCalendar) {
       super.setStart(start)
-      task.myEnd = null
+      task.myDatesLock.withLock { task.myEnd = null }
     }
 
 
@@ -189,29 +190,33 @@ internal open class MutatorImpl(
     }
     var hasActualDatesChange = false
     try {
-      milestoneChange.ifChanged {
-        taskImpl.isMilestone = it
-        taskUpdateBuilder?.setMilestone(milestoneChange.oldValue, it)
-      }
-      myStartChange.ifChanged {
-        taskImpl.start = it
-      }
-      myDurationChange.ifChanged {
-        taskImpl.duration = it
-        myEndChange.clear()
-      }
-      myEndChange.ifChanged {
-        if (it!!.time > taskImpl.start.time) {
-          taskImpl.end = it
+      // Readers in other threads wait while we are writing the dates. The lock is released before we notify the listeners
+      // and update the database, because the listeners read and modify other tasks.
+      taskImpl.myDatesLock.withLock {
+        milestoneChange.ifChanged {
+          taskImpl.isMilestone = it
+          taskUpdateBuilder?.setMilestone(milestoneChange.oldValue, it)
         }
-      }
-      myThirdChange.ifChanged {
-        if (it.isEnabled) {
-          taskImpl.setThirdDate(it.startDate)
-          taskImpl.thirdDateConstraint = 1
-        } else {
-          taskImpl.setThirdDate(null)
-          taskImpl.thirdDateConstraint = 0
+        myStartChange.ifChanged {
+          taskImpl.start = it
+        }
+        myDurationChange.ifChanged {
+          taskImpl.duration = it
+          myEndChange.clear()
+        }
+        myEndChange.ifChanged {
+          if (it!!.time > taskImpl.start.time) {
+            taskImpl.end = it
+          }
+        }
+        myThirdChange.ifChanged {
+          if (it.isEnabled) {
+            taskImpl.setThirdDate(it.startDate)
+            taskImpl.thirdDateConstraint = 1
+          } else {
+            taskImpl.setThirdDate(null)
+            taskImpl.thirdDateConstraint = 0
+          }
         }
       }
       if (hasDateFieldsChange) {

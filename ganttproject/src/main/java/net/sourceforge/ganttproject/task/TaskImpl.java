@@ -51,6 +51,7 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.*;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * @author bard
@@ -73,7 +74,11 @@ public class TaskImpl implements Task {
 
   GanttCalendar myStart;
 
-  GanttCalendar myEnd;
+  /**
+   * Cached end date, or null if it needs to be calculated from the start date and duration.
+   * Writes are guarded by myDatesLock.
+   */
+  volatile GanttCalendar myEnd;
 
   GanttCalendar myThird;
 
@@ -83,7 +88,8 @@ public class TaskImpl implements Task {
 
   TimeDuration myLength;
 
-  private final List<TaskActivity> myActivities = new ArrayList<>();
+  // The list is never modified after the assignment, so it is safe to read it from any thread.
+  private volatile List<TaskActivity> myActivities = Collections.emptyList();
 
   private boolean bExpand;
 
@@ -107,7 +113,14 @@ public class TaskImpl implements Task {
 
   private String myNotes;
 
-  MutatorBase myMutator;
+  volatile MutatorBase myMutator;
+
+  /**
+   * Guards changes of the task dates: a mutator holds it while it is writing the new dates into this task, and getEnd()
+   * holds it while it is calculating the end date. The code running under this lock must not call listeners or
+   * access other tasks, otherwise two threads which commit different tasks may deadlock.
+   */
+  final ReentrantLock myDatesLock = new ReentrantLock();
 
   private final CustomColumnsValues customValues;
 
@@ -206,11 +219,32 @@ public class TaskImpl implements Task {
 
   @Override
   public TaskMutator createMutator() {
-    if (myMutator != null) {
-      return myMutator.reentrance();
+    MutatorBase mutator = getMutator();
+    if (mutator != null) {
+      return mutator.reentrance();
     }
-    myMutator = new MutatorImpl(myManager, this, getManager().createTaskUpdateBuilder(this));
+    mutator = new MutatorImpl(myManager, this, getManager().createTaskUpdateBuilder(this));
+    myMutator = mutator;
+    return mutator;
+  }
+
+  /**
+   * Returns the current mutator or null if there is none. If another thread is writing the mutator changes into this
+   * task, waits until it completes. The mutator may be committed and cleared by another thread at any moment, so callers
+   * must call this method once and keep the result in a local variable.
+   */
+  private MutatorBase getMutator() {
+    if (myMutator != null && myDatesLock.isLocked() && !myDatesLock.isHeldByCurrentThread()) {
+      myDatesLock.lock();
+      myDatesLock.unlock();
+    }
     return myMutator;
+  }
+
+  /** Returns the current mutator if its uncommitted values shall be visible to the readers, otherwise null. */
+  private MutatorBase getUncommittedMutator() {
+    MutatorBase mutator = getMutator();
+    return mutator != null && mutator.getMyIsolationLevel() == TaskMutator.READ_UNCOMMITED ? mutator : null;
   }
 
   @Override
@@ -220,11 +254,13 @@ public class TaskImpl implements Task {
 
   @Override
   public TaskMutator createMutatorFixingDuration() {
-    if (myMutator != null) {
-      return myMutator.reentrance();
+    MutatorBase mutator = getMutator();
+    if (mutator != null) {
+      return mutator.reentrance();
     }
-    myMutator = TaskImplKt.createMutatorFixingDuration(myManager, this, getManager().createTaskUpdateBuilder(this));
-    return myMutator;
+    mutator = TaskImplKt.createMutatorFixingDuration(myManager, this, getManager().createTaskUpdateBuilder(this));
+    myMutator = mutator;
+    return mutator;
   }
   // main properties
   @Override
@@ -338,23 +374,30 @@ public class TaskImpl implements Task {
 
   @Override
   public GanttCalendar getStart() {
-    if (myMutator != null && myMutator.getMyIsolationLevel() == TaskMutator.READ_UNCOMMITED) {
-      return myMutator.getStart();
-    }
-    return myStart;
+    MutatorBase mutator = getUncommittedMutator();
+    return mutator != null ? mutator.getStart() : myStart;
   }
 
   @Override
   public GanttCalendar getEnd() {
-    GanttCalendar result = null;
-    if (myMutator != null && myMutator.getMyIsolationLevel() == TaskMutator.READ_UNCOMMITED) {
-      result = myMutator.getEnd();
+    MutatorBase mutator = getUncommittedMutator();
+    GanttCalendar result = mutator != null ? mutator.getEnd() : null;
+    if (result == null) {
+      result = myEnd;
     }
     if (result == null) {
-      if (myEnd == null) {
-        myEnd = calculateEnd();
+      // The lock guarantees that the start and duration do not change while we are calculating the end date, and that
+      // we do not overwrite the result of a concurrent change with a stale value.
+      myDatesLock.lock();
+      try {
+        result = myEnd;
+        if (result == null) {
+          result = calculateEnd();
+          myEnd = result;
+        }
+      } finally {
+        myDatesLock.unlock();
       }
-      result = myEnd;
     }
     return result;
   }
@@ -391,10 +434,8 @@ public class TaskImpl implements Task {
 
   @Override
   public GanttCalendar getThird() {
-    if (myMutator != null && myMutator.getMyIsolationLevel() == TaskMutator.READ_UNCOMMITED) {
-      return myMutator.getThird();
-    }
-    return myThird;
+    MutatorBase mutator = getUncommittedMutator();
+    return mutator != null ? mutator.getThird() : myThird;
   }
 
   @Override
@@ -407,7 +448,8 @@ public class TaskImpl implements Task {
     if (isMilestone) {
       return myMilestoneActivity;
     }
-    List<TaskActivity> activities = myMutator == null ? null : myMutator.getActivities();
+    MutatorBase mutator = getMutator();
+    List<TaskActivity> activities = mutator == null ? null : mutator.getActivities();
     if (activities == null) {
       activities = myActivities;
     }
@@ -419,14 +461,14 @@ public class TaskImpl implements Task {
     if (isMilestone()) {
       return EMPTY_DURATION;
     }
-    return (myMutator != null && myMutator.getMyIsolationLevel() == TaskMutator.READ_UNCOMMITED) ? myMutator.getDuration()
-        : myLength;
+    MutatorBase mutator = getUncommittedMutator();
+    return mutator != null ? mutator.getDuration() : myLength;
   }
 
   @Override
   public int getCompletionPercentage() {
-    return (myMutator != null && myMutator.getMyIsolationLevel() == TaskMutator.READ_UNCOMMITED) ? myMutator.getCompletionPercentage()
-        : myCompletionPercentage;
+    MutatorBase mutator = getUncommittedMutator();
+    return mutator != null ? mutator.getCompletionPercentage() : myCompletionPercentage;
   }
 
   @Override
@@ -556,8 +598,13 @@ public class TaskImpl implements Task {
   public void setStart(GanttCalendar start) {
     Date closestWorkingStart = myManager.findClosestWorkingTime(start.getTime());
     start.setTime(closestWorkingStart);
-    myStart = start;
-    recalculateActivities();
+    myDatesLock.lock();
+    try {
+      myStart = start;
+      recalculateActivities();
+    } finally {
+      myDatesLock.unlock();
+    }
     adjustNestedTasks();
   }
 
@@ -583,8 +630,13 @@ public class TaskImpl implements Task {
 
   @Override
   public void setEnd(GanttCalendar end) {
-    myEnd = end;
-    recalculateActivities();
+    myDatesLock.lock();
+    try {
+      myEnd = end;
+      recalculateActivities();
+    } finally {
+      myDatesLock.unlock();
+    }
   }
 
   @Override
@@ -608,9 +660,14 @@ public class TaskImpl implements Task {
   public void setDuration(TimeDuration length) {
     assert length.getLength() >= 0 : "An attempt to set length=" + length + " to task=" + this;
 
-    myLength = length;
-    myEnd = null;
-    recalculateActivities();
+    myDatesLock.lock();
+    try {
+      myLength = length;
+      myEnd = null;
+      recalculateActivities();
+    } finally {
+      myDatesLock.unlock();
+    }
   }
 
   Date shiftDate(Date input, TimeDuration duration) {
@@ -629,15 +686,16 @@ public class TaskImpl implements Task {
     final Date startDate = myStart.getTime();
     final Date endDate = getEnd().getTime();
 
-    myActivities.clear();
     if (startDate.equals(endDate)) {
-      myActivities.add(new MilestoneTaskFakeActivity(this));
+      myActivities = ImmutableList.of(new MilestoneTaskFakeActivity(this));
       return;
     }
 
-    recalculateActivities(myManager.getConfig().getCalendar(), this, myActivities, startDate, endDate);
+    final List<TaskActivity> activities = new ArrayList<>();
+    recalculateActivities(myManager.getConfig().getCalendar(), this, activities, startDate, endDate);
+    myActivities = activities;
     float length = 0;
-    for (TaskActivity activity : myActivities) {
+    for (TaskActivity activity : activities) {
       if (activity.getIntensity() > 0) {
         length += activity.getDuration().getLength(getDuration().getTimeUnit());
       }
