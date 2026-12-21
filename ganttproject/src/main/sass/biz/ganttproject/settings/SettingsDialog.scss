@@ -70,6 +70,32 @@
     .column-item-cell-empty {
       -fx-background-color: transparent;
     }
+
+    // The lists of the exported fields on the spreadsheet options page.
+    .export-fields {
+      -fx-border-color: $gp-light-gray;
+      -fx-border-width: 1;
+      -fx-min-width: 16em;
+      -fx-pref-width: 20em;
+      -fx-padding: 0;
+
+      .column-item-cell {
+        -fx-padding: 5 10 5 10;
+
+        // The checkbox shows the state, so the text looks the same in the checked and unchecked rows.
+        &.is-visible, &.is-hidden {
+          -fx-font-weight: normal;
+
+          & > * {
+            -fx-fill: $gp-dark-gray;
+          }
+        }
+
+        &:selected {
+          -fx-background-color: $gp-light-gray;
+        }
+      }
+    }
   }
 }
 

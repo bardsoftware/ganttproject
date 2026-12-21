@@ -56,11 +56,14 @@ data class ShowHideListItem(val text: ()->String, val isVisible: ()->Boolean, va
 private val ourCells = WeakHashMap<ShowHideListCell<*>, Boolean>()
 /**
  * A list cell is a UI component that renders items in a list view. It adds a show/hide icon to the item title.
+ * The default icon is an eye, and [iconVisible] and [iconHidden] replace it. Each cell needs its own icon nodes.
  */
-internal class ShowHideListCell<T>(private val converter: (T)-> ShowHideListItem) : ListCell<T>() {
+internal class ShowHideListCell<T>(
+  private val converter: (T)-> ShowHideListItem,
+  private val iconVisible: Node = MaterialIconView(MaterialIcon.VISIBILITY),
+  private val iconHidden: Node = MaterialIconView(MaterialIcon.VISIBILITY_OFF)
+) : ListCell<T>() {
   private var initialStyles: List<String>
-  private val iconVisible = MaterialIconView(MaterialIcon.VISIBILITY)
-  private val iconHidden = MaterialIconView(MaterialIcon.VISIBILITY_OFF)
   private val iconPane = StackPane().also {
     it.onMouseClicked = EventHandler { _ ->
       theItem.toggleVisible()
@@ -68,7 +71,8 @@ internal class ShowHideListCell<T>(private val converter: (T)-> ShowHideListItem
     }
   }
 
-  val theItem by lazy { converter(item) }
+  // The list view reuses the cells for different items, so we always convert the current one.
+  private val theItem get() = converter(item)
   init {
     initialStyles = mutableListOf<String>().also { it.addAll(styleClass) }
     alignment = Pos.CENTER_LEFT
