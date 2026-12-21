@@ -198,7 +198,8 @@ internal open class MutatorImpl(
           taskUpdateBuilder?.setMilestone(milestoneChange.oldValue, it)
         }
         myStartChange.ifChanged {
-          taskImpl.start = it
+          // The nested tasks are adjusted below, when the lock is released.
+          taskImpl.setStartWithoutAdjustingNestedTasks(it)
         }
         myDurationChange.ifChanged {
           taskImpl.duration = it

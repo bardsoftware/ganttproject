@@ -596,6 +596,16 @@ public class TaskImpl implements Task {
 
   @Override
   public void setStart(GanttCalendar start) {
+    setStartWithoutAdjustingNestedTasks(start);
+    adjustNestedTasks();
+  }
+
+  /**
+   * Sets the start date, but doesn't adjust the nested tasks. The mutator commit uses it, because it writes the dates
+   * holding myDatesLock, and adjusting the nested tasks commits their changes and calls the listeners, which must not
+   * happen under the lock. The commit adjusts the nested tasks itself, after it releases the lock.
+   */
+  void setStartWithoutAdjustingNestedTasks(GanttCalendar start) {
     Date closestWorkingStart = myManager.findClosestWorkingTime(start.getTime());
     start.setTime(closestWorkingStart);
     myDatesLock.lock();
@@ -605,7 +615,6 @@ public class TaskImpl implements Task {
     } finally {
       myDatesLock.unlock();
     }
-    adjustNestedTasks();
   }
 
   void adjustNestedTasks() {
