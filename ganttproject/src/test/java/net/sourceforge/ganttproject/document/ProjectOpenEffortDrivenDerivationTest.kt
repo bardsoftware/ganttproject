@@ -5,8 +5,8 @@ This file is part of GanttProject, an opensource project management tool.
 
 GanttProject is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
- the Free Software Foundation, either version 3 of the License, or
- (at your option) any later version.
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
 GanttProject is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,14 +25,18 @@ import biz.ganttproject.lib.fx.TreeCollapseView
 import biz.ganttproject.core.time.CalendarFactory
 import biz.ganttproject.core.time.CalendarFactory.LocaleApi
 import biz.ganttproject.core.time.CalendarFactory.setLocaleApi
+import biz.ganttproject.core.time.impl.GPTimeUnitStack
 import net.sourceforge.ganttproject.GanttProjectImpl
 import net.sourceforge.ganttproject.PrjInfos
 import net.sourceforge.ganttproject.chart.GanttChart
+import net.sourceforge.ganttproject.gui.ProjectOpenStrategy
 import net.sourceforge.ganttproject.gui.UIFacade
 import net.sourceforge.ganttproject.gui.view.ViewProvider
 import net.sourceforge.ganttproject.gui.zoom.ZoomManager
 import net.sourceforge.ganttproject.io.GanttXMLOpen
+import net.sourceforge.ganttproject.io.GanttXMLSaver
 import net.sourceforge.ganttproject.parser.ParserFactory
+import net.sourceforge.ganttproject.ProjectOpenStateMachine
 import org.easymock.EasyMock.createNiceMock
 import org.easymock.EasyMock.expect
 import org.easymock.EasyMock.replay
@@ -44,14 +48,34 @@ import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
 import java.text.DateFormat
 import java.util.Locale
+import kotlin.math.roundToLong
+import kotlinx.coroutines.GlobalScope
 
 /**
- * Reads a project file through the real [ProxyDocument.read] and the real parser. The derivation
- * of the durations of effort driven tasks happens after the parsing, in `read()` itself, so only
- * this path can tell whether that call is there.
+ * Where the durations of effort driven tasks are derived when a project comes in.
+ *
+ * Until now the derivation sat at the end of [ProxyDocument.read], so it ran for every read of a
+ * document, including the reads into a buffer project which never become the open project. It now
+ * sits where the project is opened, [ProjectOpenStrategy.openFileAsIs], and where the project is
+ * restored, [net.sourceforge.ganttproject.restoreProject]. These tests separate the three paths:
+ * a bare read leaves the stored duration alone, an open derives it, a restore derives it.
  */
-class ProxyDocumentEffortDrivenReadTest {
-  private lateinit var project: GanttProjectImpl
+class ProjectOpenEffortDrivenDerivationTest {
+  private lateinit var project: ReadingProject
+
+  /**
+   * A project whose [open] does what the application's `GanttProject.open` does, minus the interface:
+   * read the document, then tell the listeners that the project is open. [GanttProjectImpl] itself has
+   * an empty `open` -- the real one sits in the frame class, which needs a JavaFX stage -- so a test of
+   * the opening path has to supply this much. The single line which matters for this test is the read;
+   * what the strategy does with the project afterwards is what is measured.
+   */
+  private class ReadingProject : GanttProjectImpl() {
+    override fun open(document: Document) {
+      document.read()
+      fireProjectOpened()
+    }
+  }
 
   @BeforeEach
   fun setUp() {
@@ -63,20 +87,30 @@ class ProxyDocumentEffortDrivenReadTest {
         })
       }
     }
-    project = GanttProjectImpl()
+    project = ReadingProject()
   }
 
+  // Read in days and not through length, which cuts a fractional duration down to int.
+  private fun Task.days(): Long = duration.getLength(GPTimeUnitStack.DAY).roundToLong()
+
   @Test
-  fun `reading a document replaces the stored duration of an effort driven task by the derived one`() {
-    // The stored duration (1) does not match the formula: 5 days of effort at a load of 100% are 5 days.
+  fun `a plain read of a document leaves the stored duration of an effort driven task alone`() {
+    // 5 days of effort at a load of 100% are 5 days, the file says 1. Nothing derives it here: reading
+    // a document is what a buffer project does, and the derivation belongs to opening a project.
     read(projectXml(effortDriven = true))
-    assertEquals(5, project.taskManager.getTask(1).duration.length)
+    assertEquals(1, project.taskManager.getTask(1).days(), "a read is not an open")
   }
 
   @Test
-  fun `reading a document keeps the stored duration of a task without the flag`() {
-    read(projectXml(effortDriven = false))
-    assertEquals(1, project.taskManager.getTask(1).duration.length)
+  fun `opening a project derives the duration of an effort driven task`() {
+    open(projectXml(effortDriven = true))
+    assertEquals(5, project.taskManager.getTask(1).days(), "opening a project has to derive")
+  }
+
+  @Test
+  fun `opening a project keeps the stored duration of a task without the flag`() {
+    open(projectXml(effortDriven = false))
+    assertEquals(1, project.taskManager.getTask(1).days(), "without the flag nothing is derived")
   }
 
   private fun projectXml(effortDriven: Boolean) = """
@@ -92,16 +126,31 @@ class ProxyDocumentEffortDrivenReadTest {
       </allocations>
     </project>""".trimIndent()
 
-  private fun read(xml: String) {
+  /** Opens a project the way the application does, through [ProjectOpenStrategy.openFileAsIs]. */
+  private fun open(xml: String) {
     val facade = uiFacade()
+    val strategy = ProjectOpenStrategy(
+      project = project,
+      uiFacade = facade,
+      signin = {},
+      stateMachine = ProjectOpenStateMachine(project, GlobalScope)
+    )
+    strategy.use { it.openFileAsIs(proxyDocument(xml, facade)) }
+  }
+
+  private fun read(xml: String) {
+    proxyDocument(xml, uiFacade()).read()
+  }
+
+  private fun proxyDocument(xml: String, facade: UIFacade): ProxyDocument {
     val parserFactory = object : ParserFactory {
       override fun newParser() = GanttXMLOpen(PrjInfos(), project.taskManager, facade)
-      override fun newSaver() = throw UnsupportedOperationException()
+      override fun newSaver() = GanttXMLSaver(project)
     }
     val physical = createNiceMock<Document>(Document::class.java)
     expect(physical.inputStream).andStubAnswer { ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)) }
     replay(physical)
-    ProxyDocument(null, physical, project, facade, emptyColumns(), emptyColumns(), parserFactory).read()
+    return ProxyDocument(null, physical, project, facade, emptyColumns(), emptyColumns(), parserFactory)
   }
 
   private fun uiFacade(): UIFacade {

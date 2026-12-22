@@ -189,6 +189,10 @@ internal class ProjectOpenStrategy(
 //      val defaultDocument = document.portfolio.defaultDocument
 //      project.open(defaultDocument)
 //    }
+    // The document was read with the events off, so nothing has derived the durations of effort driven tasks
+    // yet. This is the place where a project is opened -- unlike a read of a document into a buffer project,
+    // and unlike a restore below, which has its own derivation.
+    myAlgs.effortDrivenDurationAlgorithm.run()
     myOldDuration = project.taskManager.projectLength
     return Step1()
   }
