@@ -71,8 +71,18 @@ class ProjectOpenEffortDrivenDerivationTest {
    * what the strategy does with the project afterwards is what is measured.
    */
   private class ReadingProject : GanttProjectImpl() {
+    // GanttProjectImpl answers both of these with TODO(); the frame class carries the real ones. A restore
+    // reads the current document to put it back afterwards, so a test of that path has to supply one.
+    private var myDocument: Document? = null
+    override var document: Document
+      get() = myDocument ?: error("No document has been opened yet")
+      set(value) {
+        myDocument = value
+      }
+
     override fun open(document: Document) {
       document.read()
+      myDocument = document
       fireProjectOpened()
     }
   }
@@ -113,6 +123,32 @@ class ProjectOpenEffortDrivenDerivationTest {
     assertEquals(1, project.taskManager.getTask(1).days(), "without the flag nothing is derived")
   }
 
+  @Test
+  fun `restoring a project, as undo does, derives the duration of an effort driven task`() {
+    // Undo does not go through openFileAsIs: UndoManagerImpl restores the document GanttProjectImpl.restore()
+    // saved before the change. Since a read no longer derives, that path needs its own derivation.
+    project.restore(restoredDocument(projectXml(effortDriven = true)))
+    assertEquals(5, project.taskManager.getTask(1).days(), "a restore has to derive")
+  }
+
+  @Test
+  fun `restoring a project keeps the stored duration of a task without the flag`() {
+    project.restore(restoredDocument(projectXml(effortDriven = false)))
+    assertEquals(1, project.taskManager.getTask(1).days(), "without the flag nothing is derived")
+  }
+
+  /**
+   * The document a restore puts back, and the one the project carries while it does so: a project which is
+   * restored has a document already, and restoreProject reads it to restore it afterwards. It is a
+   * [ProxyDocument], because that is what the project's document is in the application -- a bare
+   * [FileDocument] has no `read()` of its own.
+   */
+  private fun restoredDocument(xml: String): Document {
+    val document = proxyDocument(xml, uiFacade())
+    project.document = document
+    return document
+  }
+
   private fun projectXml(effortDriven: Boolean) = """
     <project name="p">
       <tasks>
@@ -125,6 +161,14 @@ class ProjectOpenEffortDrivenDerivationTest {
         <allocation task-id="1" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
       </allocations>
     </project>""".trimIndent()
+
+  /** A real document, because restore() reads it twice: once for the restore, once for its own copy. */
+  private fun fileDocument(xml: String): Document {
+    val file = java.io.File.createTempFile("effort-driven-restore", ".gan")
+    file.deleteOnExit()
+    file.writeText(xml)
+    return FileDocument(file)
+  }
 
   /** Opens a project the way the application does, through [ProjectOpenStrategy.openFileAsIs]. */
   private fun open(xml: String) {
