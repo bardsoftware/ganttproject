@@ -35,9 +35,9 @@ import java.math.RoundingMode
  * day. This is the only place where the availability of one assignment is computed.
  */
 fun availableDaysPerDay(assignment: ResourceAssignment): BigDecimal =
-  // Float.toString gives the load as the user typed it, while BigDecimal(float) would add noise
-  // which could push the quotient over a whole number.
-  BigDecimal(assignment.load.toString()).divide(BigDecimal(100))
+  // toBigDecimal() builds the decimal from Float.toString as well, so the load counts the way the user typed
+  // it; BigDecimal(float) would add noise which could push the quotient over a whole number.
+  assignment.load.toBigDecimal().divide(BigDecimal(100))
 
 /**
  * Days of work the assignments make available to their task per day, i.e. the sum of their loads.
