@@ -340,10 +340,10 @@ internal open class MutatorImpl(
     val effort = effortChange.newValueOrElse { EffortValue(taskImpl.effort) }.effort
     // A task without an effort is a bug: there is nothing to derive from. One whose assignments make nothing
     // available keeps the duration it has. Both checks belong to the caller, not to the function.
-    if (!isDurationDerivable(effort, taskImpl.assignments)) {
+    if (effort == null || !isDurationDerivable(taskImpl.assignments)) {
       return
     }
-    val length = effortDrivenDurationDays(effort!!, taskImpl.assignments)
+    val length = effortDrivenDurationDays(effort, taskImpl.assignments)
     // Drop what was asked for, then ask for the derived duration the internal way: setDuration refuses it now,
     // because a caller must not set the duration of an effort driven task. Moving the end along is its job.
     myDurationChange.clear()

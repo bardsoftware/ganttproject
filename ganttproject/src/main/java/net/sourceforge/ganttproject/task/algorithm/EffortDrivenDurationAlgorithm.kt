@@ -47,11 +47,12 @@ fun availableDays(assignments: Array<ResourceAssignment>): BigDecimal =
   assignments.fold(BigDecimal.ZERO) { sum, assignment -> sum.add(availableDaysPerDay(assignment)) }
 
 /**
- * Whether a duration can be derived at all: the task has an effort and its assignments make something available.
- * Asked by the callers before they call [effortDrivenDurationDays], which cannot answer either question.
+ * Whether a duration can be derived at all: the assignments make something available.
+ * Asked by the callers before they call [effortDrivenDurationDays], which cannot answer that question. A task
+ * without an effort is a separate case -- a bug -- which the callers recognise before they ask.
  */
-fun isDurationDerivable(effort: TimeDuration?, assignments: Array<ResourceAssignment>): Boolean =
-  effort != null && availableDays(assignments).signum() > 0
+fun isDurationDerivable(assignments: Array<ResourceAssignment>): Boolean =
+  availableDays(assignments).signum() > 0
 
 /**
  * Duration of a task with the given effort and assignments, at least one day, and zero for a zero effort.
@@ -60,6 +61,7 @@ fun isDurationDerivable(effort: TimeDuration?, assignments: Array<ResourceAssign
  *
  * The caller checks what this function cannot know: a task without an effort is a bug and is not derived at all,
  * and a task whose assignments make nothing available has no duration to derive and keeps the one it has.
+ * [isDurationDerivable] answers the second question.
  */
 fun effortDrivenDurationDays(effort: TimeDuration, assignments: Array<ResourceAssignment>): TimeDuration {
   val effortDays = effort.toDays()
@@ -91,7 +93,7 @@ class EffortDrivenDurationAlgorithm(private val taskManager: TaskManager) : Algo
       // A task without an effort is a bug, not a task with a duration to derive; one whose assignments
       // make nothing available keeps the duration it has. Both are the caller's check, not this function's.
       val effort = task.effort ?: continue
-      if (!isDurationDerivable(effort, task.assignments)) {
+      if (!isDurationDerivable(task.assignments)) {
         continue
       }
       val newDuration = effortDrivenDurationDays(effort, task.assignments)
