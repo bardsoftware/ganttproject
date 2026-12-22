@@ -123,7 +123,6 @@ internal abstract class MutatorBase(internal val taskImpl: TaskImpl): TaskMutato
     myIsolationLevel = level
   }
 
-  abstract fun setDerivedDuration(length: TimeDuration)
 
   abstract fun getStart(): GanttCalendar
   abstract fun getEnd(): GanttCalendar?
@@ -134,7 +133,7 @@ internal abstract class MutatorBase(internal val taskImpl: TaskImpl): TaskMutato
 
 internal class MutatorReentered(taskImpl: TaskImpl, private val delegate: MutatorBase): MutatorBase(taskImpl), TaskMutator by delegate {
   override fun reentrance(): MutatorBase = this
-  override fun setDerivedDuration(length: TimeDuration) = delegate.setDerivedDuration(length)
+  override fun updateEffortDrivenDuration() = delegate.updateEffortDrivenDuration()
   override fun getStart() = delegate.getStart()
 
   override fun getEnd() = delegate.getEnd()
@@ -343,12 +342,12 @@ internal open class MutatorImpl(
     if (effort == null || !isDurationDerivable(taskImpl.assignments.asIterable())) {
       return
     }
-    val length = effortDrivenDurationDays(effort, taskImpl.assignments.asIterable())
-    // Drop what was asked for, then ask for the derived duration the internal way: setDuration refuses it now,
-    // because a caller must not set the duration of an effort driven task. Moving the end along is its job.
+    // Drop what was asked for, then derive: setDuration refuses a duration from a caller now, because a caller
+    // must not set the duration of an effort driven task. Moving the end along is its job.
     myDurationChange.clear()
     myEndChange.clear()
-    setDerivedDuration(length)
+    val length = derivedDuration() ?: return
+    setDurationInternal(length)
     if (myStartChange.hasChange() && !myEndChange.hasChange()) {
       // The derived duration may be the stored one, which setDuration takes for no change and leaves the end alone.
       setEnd(CalendarFactory.createGanttCalendar(taskImpl.shiftDate(getStart().time, length)))
@@ -398,13 +397,34 @@ internal open class MutatorImpl(
   }
 
   /**
-   * Sets the duration the effort driven task derives from its effort and assignments, in the same commit and thus
-   * in the same undo step as the change which asked for it. This is the only way in for an effort driven task.
+   * Sets the duration the effort driven task derives from its effort and assignments, in this commit and thus in
+   * the same undo step as the change which asked for it. This is the only way in for an effort driven task.
    * A derived duration of zero is kept: a zero effort gives zero days of work.
+   * A task which is not effort driven, is a milestone or a supertask, has no effort or whose assignments make
+   * nothing available keeps the duration it has.
    */
-  override fun setDerivedDuration(length: TimeDuration) {
+  override fun updateEffortDrivenDuration() {
+    val length = derivedDuration() ?: return
     require(length.length >= 0) { "A derived duration cannot be negative, it was $length" }
     setDurationInternal(length)
+  }
+
+  /**
+   * The duration this task derives from its effort and assignments, or null when there is nothing to derive:
+   * the task is not effort driven, is a milestone or a supertask, has no effort -- a bug -- or its assignments
+   * make nothing available. One place for the rule, used by [updateEffortDrivenDuration] and by the commit.
+   */
+  private fun derivedDuration(): TimeDuration? {
+    if (!effortDrivenChange.newValueOrElse { taskImpl.isEffortDriven }
+        || milestoneChange.newValueOrElse { taskImpl.isMilestone } || taskImpl.isSupertask) {
+      return null
+    }
+    val effort = effortChange.newValueOrElse { EffortValue(taskImpl.effort) }.effort ?: return null
+    val assignments = taskImpl.assignments.asIterable()
+    if (!isDurationDerivable(assignments)) {
+      return null
+    }
+    return effortDrivenDurationDays(effort, assignments)
   }
 
   private fun setDurationInternal(length: TimeDuration) {

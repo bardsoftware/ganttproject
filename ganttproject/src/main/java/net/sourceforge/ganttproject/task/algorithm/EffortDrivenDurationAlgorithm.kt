@@ -78,8 +78,9 @@ fun effortDrivenDurationDays(effort: TimeDuration, assignments: Iterable<Resourc
 }
 
 /**
- * Sets the duration of every effort driven task from its effort and assignments.
- * Milestones and supertasks are left alone: the former have no duration, the latter get it from their children.
+ * Asks every task to bring its duration in line with its effort and assignments, each in its own commit.
+ * Which tasks have one and what it is, is the task's own rule -- milestones and supertasks keep theirs, the
+ * former have no duration, the latter get it from their children.
  */
 class EffortDrivenDurationAlgorithm(private val taskManager: TaskManager) : AlgorithmBase() {
   override fun run() {
@@ -87,29 +88,12 @@ class EffortDrivenDurationAlgorithm(private val taskManager: TaskManager) : Algo
       return
     }
     for (task in taskManager.tasks) {
-      if (!task.isEffortDriven || task.isMilestone || task.isSupertask) {
+      if (!task.isEffortDriven) {
         continue
       }
-      // A task without an effort is a bug, not a task with a duration to derive; one whose assignments
-      // make nothing available keeps the duration it has. Both are the caller's check, not this function's.
-      val effort = task.effort ?: continue
-      val assignments = task.assignments.asIterable()
-      if (!isDurationDerivable(assignments)) {
-        continue
-      }
-      val newDuration = effortDrivenDurationDays(effort, assignments)
-      val current = task.duration
-      // equals asks the question the way it means: same unit, same length. A comparison through getLength() would
-      // cut a fractional length down to int, which is only a theoretical difference: measured, a duration with a
-      // fraction cannot be stored at all (setDuration recomputes it from the activities and lands on whole days,
-      // and the file importer reads a long). equals is the honest comparison, not a repair of a live defect.
-      if (current == newDuration) {
-        continue
-      }
-      // The derived duration goes in through the internal mutator, which keeps a zero effort at zero days.
-      val mutator = task.createMutator() as? MutatorBase
-        ?: error("Task ${task.taskID} has no mutator which can take a derived duration: ${task::class.java}")
-      mutator.setDerivedDuration(newDuration)
+      val mutator = task.createMutator()
+      mutator.updateEffortDrivenDuration()
+      // A commit which has nothing to change leaves the task alone, so this is not a schedule change per task.
       mutator.commit()
     }
   }

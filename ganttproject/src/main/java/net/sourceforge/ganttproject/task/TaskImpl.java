@@ -591,7 +591,7 @@ public class TaskImpl implements Task {
    * Whether a duration set by a caller has to be ignored instead of stored. An effort driven task takes its
    * duration from its effort and assignments, so a duration asked for by a caller would be silently replaced at
    * commit time; ignoring it here keeps the duration unchanged, as a milestone and a supertask keep theirs.
-   * The derived duration comes in through {@link MutatorBase#setDerivedDuration}, not through this check.
+   * The derived duration comes in through {@link #updateEffortDrivenDuration()}, not through this check.
    */
   boolean rejectsDurationChange() {
     return isEffortDriven && !isMilestone && !isSupertask();
@@ -818,6 +818,16 @@ public class TaskImpl implements Task {
   @Override
   public void setEffortDriven(boolean effortDriven) {
     isEffortDriven = effortDriven;
+  }
+
+  /**
+   * The task itself carries no derivation of its own: the duration follows from effort and assignments when a
+   * mutator is committed, and a caller who asks the task directly has asked the wrong object. This is the
+   * implementation the interface demands because {@link Task} extends {@link MutableTask}.
+   */
+  @Override
+  public void updateEffortDrivenDuration() {
+    throw new UnsupportedOperationException("Ask a mutator of task " + getTaskID() + " to update its duration");
   }
 
   @Override
