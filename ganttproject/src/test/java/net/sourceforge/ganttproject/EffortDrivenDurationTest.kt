@@ -28,6 +28,7 @@ import net.sourceforge.ganttproject.action.resource.removeAssignment
 import net.sourceforge.ganttproject.io.GanttXMLSaver
 import net.sourceforge.ganttproject.resource.HumanResource
 import net.sourceforge.ganttproject.task.Task
+import net.sourceforge.ganttproject.task.TaskImpl
 import net.sourceforge.ganttproject.resource.ResourceEvent
 import net.sourceforge.ganttproject.resource.ResourceView
 import net.sourceforge.ganttproject.task.algorithm.EffortDrivenTrigger
@@ -558,5 +559,17 @@ class EffortDrivenDurationTest {
     val out = ByteArrayOutputStream()
     GanttXMLSaver(project).save(out)
     return out.toString(Charsets.UTF_8)
+  }
+
+  @Test
+  fun `a stored duration which differs from the derived one only in the fraction is replaced`() {
+    // A file may carry duration="3.4" together with effort="3" and a load of 100. The derived duration is 3.0 days.
+    // getLength() cuts 3.4 down to 3, so a comparison of lengths would take the two for equal and leave the stale
+    // 3.4 in place; equals compares the exact float length and replaces it.
+    val task = taskWithStaleDuration("3")
+    (task as TaskImpl).setDuration(project.taskManager.createLength(3.4f))
+    assertEquals(3.4f, task.duration.getLength(GPTimeUnitStack.DAY), "the stale duration is stored")
+    project.taskManager.algorithmCollection.effortDrivenDurationAlgorithm.run()
+    assertEquals(3f, task.duration.getLength(GPTimeUnitStack.DAY), "the derived duration replaces the stale one")
   }
 }

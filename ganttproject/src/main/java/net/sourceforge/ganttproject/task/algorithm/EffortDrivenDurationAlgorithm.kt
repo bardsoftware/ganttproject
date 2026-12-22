@@ -99,7 +99,9 @@ class EffortDrivenDurationAlgorithm(private val taskManager: TaskManager) : Algo
       }
       val newDuration = effortDrivenDurationDays(effort, assignments)
       val current = task.duration
-      if (current.timeUnit == newDuration.timeUnit && current.length == newDuration.length) {
+      // equals compares the unit and the exact float length. getLength() cuts a fractional length down to int,
+      // so comparing lengths would take 3.4 days for 3.0 and leave the duration stale.
+      if (current == newDuration) {
         continue
       }
       // The derived duration goes in through the internal mutator, which keeps a zero effort at zero days.
