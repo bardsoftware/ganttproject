@@ -117,4 +117,39 @@ class TaskImplConcurrencyTest {
     assertTrue(lockStates.isNotEmpty())
     assertFalse(lockStates.any { it })
   }
+
+  /**
+   * A supertask commits its start change in the scheduler, after its nested tasks have moved. Neither its dates lock,
+   * nor the dates lock of the nested task may be held while the listeners are called.
+   */
+  @Test
+  fun `listeners are called without holding the dates lock when a supertask moves`() {
+    val predecessor = newTask("predecessor")
+    val parent = newTask("parent") as TaskImpl
+    val child = taskManager.newTaskBuilder().withName("child").withParent(parent)
+      .withStartDate(TestSetupHelper.newMonday().time).build() as TaskImpl
+    taskManager.dependencyCollection.createDependency(parent, predecessor)
+    // The predecessor lasts 1 day, so the parent and the child now start on Tuesday.
+    assertEquals(TestSetupHelper.newTuesday(), parent.start)
+
+    val lockStates = mutableListOf<Pair<Boolean, Boolean>>()
+    val changedTasks = mutableSetOf<Task>()
+    val recordLockStates: () -> Unit = { lockStates.add(parent.myDatesLock.isLocked to child.myDatesLock.isLocked) }
+    taskManager.addTaskListener(net.sourceforge.ganttproject.task.event.TaskListenerAdapter(recordLockStates).also {
+      it.taskScheduleChangedHandler = { e ->
+        changedTasks.add(e.task)
+        recordLockStates()
+      }
+    })
+    predecessor.createMutator().also {
+      it.setDuration(taskManager.createLength(2))
+      it.commit()
+    }
+    assertEquals(TestSetupHelper.newWendesday(), child.start)
+    assertEquals(TestSetupHelper.newWendesday(), parent.start)
+    assertTrue(child in changedTasks)
+    assertTrue(parent in changedTasks)
+    assertFalse(lockStates.any { it.first }) { "parent dates lock is held in a listener: $lockStates" }
+    assertFalse(lockStates.any { it.second }) { "child dates lock is held in a listener: $lockStates" }
+  }
 }
