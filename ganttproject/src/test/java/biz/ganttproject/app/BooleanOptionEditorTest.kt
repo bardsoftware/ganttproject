@@ -1,5 +1,5 @@
 /*
-Copyright 2025 Dmitry Barashev,  BarD Software s.r.o
+Copyright 2026 Dmitry Barashev,  BarD Software s.r.o
 
 This file is part of GanttProject, an open-source project management tool.
 
