@@ -99,8 +99,10 @@ class EffortDrivenDurationAlgorithm(private val taskManager: TaskManager) : Algo
       }
       val newDuration = effortDrivenDurationDays(effort, assignments)
       val current = task.duration
-      // equals compares the unit and the exact float length. getLength() cuts a fractional length down to int,
-      // so comparing lengths would take 3.4 days for 3.0 and leave the duration stale.
+      // equals asks the question the way it means: same unit, same length. A comparison through getLength() would
+      // cut a fractional length down to int, which is only a theoretical difference: measured, a duration with a
+      // fraction cannot be stored at all (setDuration recomputes it from the activities and lands on whole days,
+      // and the file importer reads a long). equals is the honest comparison, not a repair of a live defect.
       if (current == newDuration) {
         continue
       }
