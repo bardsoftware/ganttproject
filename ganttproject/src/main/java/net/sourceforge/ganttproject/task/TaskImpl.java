@@ -500,6 +500,13 @@ public class TaskImpl implements Task {
     TaskHierarchyItem targetItem = supertaskImpl.myTaskHierarchyItem;
     myTaskHierarchyItem.delete();
     targetItem.addNestedItem(myTaskHierarchyItem, position);
+    // The target has a child now, so it is a supertask and takes its duration from its children. It cannot also
+    // take one from its effort and assignments: the child wins, the effort driven flag falls. This is the same
+    // resolution as in setEffortDriven and setMilestone, on the path where a task becomes a supertask.
+    if (supertaskImpl.isEffortDriven) {
+      supertaskImpl.setEffortDriven(false);
+      myManager.fireTaskPropertiesChanged(supertaskImpl);
+    }
     myManager.onTaskMoved(this);
   }
 
@@ -550,6 +557,9 @@ public class TaskImpl implements Task {
     isMilestone = milestone;
     if (milestone) {
       setEnd(null);
+      // A milestone has no duration of its own, so it cannot also take one from its effort and assignments.
+      // The milestone wins, as it does in setEffortDriven; the effort driven flag falls with it.
+      isEffortDriven = false;
     }
   }
 
@@ -817,7 +827,10 @@ public class TaskImpl implements Task {
 
   @Override
   public void setEffortDriven(boolean effortDriven) {
-    isEffortDriven = effortDriven;
+    // Effort driven means the duration follows from effort and assignments. A milestone has no duration and a
+    // supertask takes it from its children, so the two cannot both hold. The conflict is resolved here rather
+    // than refused: whoever is a milestone or has a child keeps that, and does not become effort driven.
+    isEffortDriven = effortDriven && !isMilestone && !isSupertask();
   }
 
   /**

@@ -34,6 +34,7 @@ import net.sourceforge.ganttproject.task.algorithm.EffortDrivenTrigger
 import net.sourceforge.ganttproject.task.event.TaskListenerAdapter
 import net.sourceforge.ganttproject.task.event.TaskScheduleEvent
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -575,4 +576,48 @@ class EffortDrivenDurationTest {
       project.taskManager.algorithmCollection.effortDrivenDurationAlgorithm.run()
     }, "an equal duration is left alone")
   }
+  @Test
+  fun `a task which becomes a milestone loses the effort driven flag`() {
+    // Dmitry's invariant, resolved rather than refused: effort driven and a milestone cannot both hold, because
+    // a milestone has no duration to derive. Whoever becomes a milestone keeps that, and the flag falls.
+    val task = task("5")
+    task.assign(resource("a"), 100f)
+    assertEquals(5, task.days())
+    task.createMutator().also { it.setMilestone(true); it.commit() }
+    assertTrue(task.isMilestone, "the milestone holds")
+    assertFalse(task.isEffortDriven, "the effort driven flag falls with it")
+    assertEquals(0, task.days(), "a milestone has no duration")
+  }
+
+  @Test
+  fun `a task which becomes a supertask loses the effort driven flag`() {
+    // A supertask takes its duration from its children, so it cannot take one from its effort as well.
+    val parent = task("5")
+    parent.assign(resource("a"), 100f)
+    assertEquals(5, parent.days())
+    val child = task("1")
+    child.move(parent)
+    assertTrue(parent.isSupertask, "the child makes it a supertask")
+    assertFalse(parent.isEffortDriven, "the effort driven flag falls with it")
+  }
+
+  @Test
+  fun `an effort driven task which is set again keeps the flag`() {
+    // The resolution must not turn the flag off for a task which has no conflict at all.
+    val task = task("5")
+    task.assign(resource("a"), 100f)
+    task.createMutator().also { it.setEffortDriven(true); it.commit() }
+    assertTrue(task.isEffortDriven, "no milestone, no child: the flag holds")
+    assertEquals(5, task.days())
+  }
+
+  @Test
+  fun `a milestone cannot become effort driven`() {
+    val task = plainTask(9, 1)
+    task.createMutator().also { it.setMilestone(true); it.commit() }
+    task.createMutator().also { it.setEffortDriven(true); it.commit() }
+    assertFalse(task.isEffortDriven, "a milestone has no duration to derive, so it is not effort driven")
+    assertTrue(task.isMilestone, "and it is still a milestone")
+  }
+
 }

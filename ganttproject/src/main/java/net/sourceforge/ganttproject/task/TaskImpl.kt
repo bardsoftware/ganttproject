@@ -259,8 +259,18 @@ internal open class MutatorImpl(
         taskUpdateBuilder?.setEffort(effortChange.oldValue.effort, it.effort)
       }
       effortDrivenChange.ifChanged {
-        taskImpl.isEffortDriven = it
-        taskUpdateBuilder?.setEffortDriven(effortDrivenChange.oldValue, it)
+        // Through the setter and not the field: the setter is where the flag gives way to a milestone or a
+        // parent, and the database has to hear the value which really holds.
+        taskImpl.setEffortDriven(it)
+        taskUpdateBuilder?.setEffortDriven(effortDrivenChange.oldValue, taskImpl.isEffortDriven)
+      }
+      // The conflict "effort driven and a milestone or a supertask" is resolved, not refused: whoever is a
+      // milestone or has a child keeps that, and the effort driven flag falls. Both flags are written above,
+      // so the check sits after them -- a commit which sets only the milestone would otherwise leave the
+      // other flag standing.
+      if (taskImpl.isEffortDriven && (taskImpl.isMilestone || taskImpl.isSupertask)) {
+        taskImpl.setEffortDriven(false)
+        taskUpdateBuilder?.setEffortDriven(true, false)
       }
       criticalFlagChange.ifChanged {
         taskImpl.isCritical = it
