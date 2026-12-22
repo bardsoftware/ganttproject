@@ -43,7 +43,7 @@ fun availableDaysPerDay(assignment: ResourceAssignment): BigDecimal =
  * Days of work the assignments make available to their task per day, i.e. the sum of their loads.
  * Zero means that nothing can be derived from them.
  */
-fun availableDays(assignments: Array<ResourceAssignment>): BigDecimal =
+private fun availableDays(assignments: Iterable<ResourceAssignment>): BigDecimal =
   assignments.fold(BigDecimal.ZERO) { sum, assignment -> sum.add(availableDaysPerDay(assignment)) }
 
 /**
@@ -51,7 +51,7 @@ fun availableDays(assignments: Array<ResourceAssignment>): BigDecimal =
  * Asked by the callers before they call [effortDrivenDurationDays], which cannot answer that question. A task
  * without an effort is a separate case -- a bug -- which the callers recognise before they ask.
  */
-fun isDurationDerivable(assignments: Array<ResourceAssignment>): Boolean =
+fun isDurationDerivable(assignments: Iterable<ResourceAssignment>): Boolean =
   availableDays(assignments).signum() > 0
 
 /**
@@ -63,14 +63,14 @@ fun isDurationDerivable(assignments: Array<ResourceAssignment>): Boolean =
  * and a task whose assignments make nothing available has no duration to derive and keeps the one it has.
  * [isDurationDerivable] answers the second question.
  */
-fun effortDrivenDurationDays(effort: TimeDuration, assignments: Array<ResourceAssignment>): TimeDuration {
+fun effortDrivenDurationDays(effort: TimeDuration, assignments: Iterable<ResourceAssignment>): TimeDuration {
   val effortDays = effort.toDays()
   if (effortDays.signum() <= 0) {
     return TimeDurationImpl(GPTimeUnitStack.DAY, 0f)
   }
   val available = availableDays(assignments)
   require(available.signum() > 0) {
-    "No duration can be derived without something available: ${assignments.size} assignments, " +
+    "No duration can be derived without something available: ${assignments.count()} assignments, " +
       "effort ${effort.toDays()} days. The caller checks with isDurationDerivable."
   }
   val days = effortDays.divide(available, 6, RoundingMode.HALF_UP).setScale(0, RoundingMode.CEILING)
@@ -93,10 +93,11 @@ class EffortDrivenDurationAlgorithm(private val taskManager: TaskManager) : Algo
       // A task without an effort is a bug, not a task with a duration to derive; one whose assignments
       // make nothing available keeps the duration it has. Both are the caller's check, not this function's.
       val effort = task.effort ?: continue
-      if (!isDurationDerivable(task.assignments)) {
+      val assignments = task.assignments.asIterable()
+      if (!isDurationDerivable(assignments)) {
         continue
       }
-      val newDuration = effortDrivenDurationDays(effort, task.assignments)
+      val newDuration = effortDrivenDurationDays(effort, assignments)
       val current = task.duration
       if (current.timeUnit == newDuration.timeUnit && current.length == newDuration.length) {
         continue
