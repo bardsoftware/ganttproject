@@ -562,8 +562,9 @@ class EffortDrivenDurationTest {
 
   @Test
   fun `a stored duration which differs from the derived one is replaced, an equal one is left alone`() {
-    // The algorithm compares the stored duration with the derived one and only then commits. Both directions are
-    // pinned: a difference is replaced, an equal duration must not produce a schedule change.
+    // The comparison in front of the commit has two directions. The equal one is the one a mutation can break:
+    // a duration with a fraction cannot be stored (measured, see the comment in the algorithm), so the two
+    // comparisons agree on every stored value -- but an equal duration must produce no schedule change at all.
     val task = taskWithStaleDuration("5")
     assertEquals(1, task.days(), "the stored duration is not the derived one yet")
     assertEquals(1, scheduleChangesOf(task) {
