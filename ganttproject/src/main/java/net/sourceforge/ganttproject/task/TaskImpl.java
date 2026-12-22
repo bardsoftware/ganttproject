@@ -34,7 +34,6 @@ import net.sourceforge.ganttproject.GPLogger;
 import net.sourceforge.ganttproject.chart.MilestoneTaskFakeActivity;
 import net.sourceforge.ganttproject.document.AbstractURLDocument;
 import net.sourceforge.ganttproject.document.Document;
-import net.sourceforge.ganttproject.task.algorithm.AlgorithmCollection;
 import net.sourceforge.ganttproject.task.algorithm.CostAlgorithmImpl;
 import net.sourceforge.ganttproject.task.dependency.*;
 import net.sourceforge.ganttproject.task.hierarchy.TaskHierarchyItem;
@@ -596,16 +595,6 @@ public class TaskImpl implements Task {
 
   @Override
   public void setStart(GanttCalendar start) {
-    setStartWithoutAdjustingNestedTasks(start);
-    adjustNestedTasks();
-  }
-
-  /**
-   * Sets the start date, but doesn't adjust the nested tasks. The mutator commit uses it, because it writes the dates
-   * holding myDatesLock, and adjusting the nested tasks commits their changes and calls the listeners, which must not
-   * happen under the lock. The commit adjusts the nested tasks itself, after it releases the lock.
-   */
-  void setStartWithoutAdjustingNestedTasks(GanttCalendar start) {
     Date closestWorkingStart = myManager.findClosestWorkingTime(start.getTime());
     start.setTime(closestWorkingStart);
     myDatesLock.lock();
@@ -614,20 +603,6 @@ public class TaskImpl implements Task {
       recalculateActivities();
     } finally {
       myDatesLock.unlock();
-    }
-  }
-
-  void adjustNestedTasks() {
-    assert myManager != null;
-    try {
-      AlgorithmCollection algorithmCollection = myManager.getAlgorithmCollection();
-      if (algorithmCollection != null) {
-        algorithmCollection.getAdjustTaskBoundsAlgorithm().adjustNestedTasks(this);
-      }
-    } catch (TaskDependencyException e) {
-      if (!GPLogger.log(e)) {
-        e.printStackTrace(System.err);
-      }
     }
   }
 

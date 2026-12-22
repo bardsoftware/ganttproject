@@ -198,8 +198,7 @@ internal open class MutatorImpl(
           taskUpdateBuilder?.setMilestone(milestoneChange.oldValue, it)
         }
         myStartChange.ifChanged {
-          // The nested tasks are adjusted below, when the lock is released.
-          taskImpl.setStartWithoutAdjustingNestedTasks(it)
+          taskImpl.start = it
         }
         myDurationChange.ifChanged {
           taskImpl.duration = it
@@ -299,9 +298,6 @@ internal open class MutatorImpl(
     } finally {
       taskImpl.myMutator = null
       isCommitted = true
-    }
-    if (taskImpl.isSupertask && hasActualDatesChange) {
-      taskImpl.adjustNestedTasks()
     }
     if (hasActualDatesChange && taskImpl.areEventsEnabled()) {
       val oldStart: GanttCalendar = myStartChange.oldValue
