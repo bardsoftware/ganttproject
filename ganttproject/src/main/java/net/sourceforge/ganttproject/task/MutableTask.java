@@ -43,6 +43,13 @@ public interface MutableTask {
 
   void setDuration(TimeDuration length);
 
+  /**
+   * Sets the duration this task derives from its effort and assignments, in this same commit. Does nothing
+   * for a task which is not effort driven, is a milestone or a supertask, has no effort, or whose assignments
+   * make nothing available.
+   */
+  void updateEffortDrivenDuration();
+
   void setCompletionPercentage(int percentage);
 
   void setShape(ShapePaint shape);

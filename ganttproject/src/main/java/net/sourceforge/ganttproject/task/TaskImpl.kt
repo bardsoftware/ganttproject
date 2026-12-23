@@ -27,6 +27,8 @@ import net.sourceforge.ganttproject.GPLogger
 import net.sourceforge.ganttproject.storage.ProjectDatabase
 import net.sourceforge.ganttproject.storage.ProjectDatabaseException
 import net.sourceforge.ganttproject.task.algorithm.ShiftTaskTreeAlgorithm
+import net.sourceforge.ganttproject.task.algorithm.effortDrivenDurationDays
+import net.sourceforge.ganttproject.task.algorithm.isDurationDerivable
 import java.awt.Color
 import java.math.BigDecimal
 import kotlin.concurrent.withLock
@@ -122,6 +124,7 @@ internal abstract class MutatorBase(internal val taskImpl: TaskImpl): TaskMutato
     myIsolationLevel = level
   }
 
+
   abstract fun getStart(): GanttCalendar
   abstract fun getEnd(): GanttCalendar?
   abstract fun getThird(): GanttCalendar?
@@ -131,6 +134,7 @@ internal abstract class MutatorBase(internal val taskImpl: TaskImpl): TaskMutato
 
 internal class MutatorReentered(taskImpl: TaskImpl, private val delegate: MutatorBase): MutatorBase(taskImpl), TaskMutator by delegate {
   override fun reentrance(): MutatorBase = this
+  override fun updateEffortDrivenDuration() = delegate.updateEffortDrivenDuration()
   override fun getStart() = delegate.getStart()
 
   override fun getEnd() = delegate.getEnd()
@@ -194,6 +198,7 @@ internal open class MutatorImpl(
       throw IllegalStateException("Mutator for task ${taskImpl.taskID} is commiting twice")
     }
     var hasActualDatesChange = false
+    deriveDurationFromEffort()
     try {
       // Readers in other threads wait while we are writing the dates. The lock is released before we notify the listeners
       // and update the database, because the listeners read and modify other tasks.
@@ -259,8 +264,18 @@ internal open class MutatorImpl(
         taskUpdateBuilder?.setEffort(effortChange.oldValue.effort, it.effort)
       }
       effortDrivenChange.ifChanged {
-        taskImpl.isEffortDriven = it
-        taskUpdateBuilder?.setEffortDriven(effortDrivenChange.oldValue, it)
+        // Through the setter and not the field: the setter is where the flag gives way to a milestone or a
+        // parent, and the database has to hear the value which really holds.
+        taskImpl.setEffortDriven(it)
+        taskUpdateBuilder?.setEffortDriven(effortDrivenChange.oldValue, taskImpl.isEffortDriven)
+      }
+      // The conflict "effort driven and a milestone or a supertask" is resolved, not refused: whoever is a
+      // milestone or has a child keeps that, and the effort driven flag falls. Both flags are written above,
+      // so the check sits after them -- a commit which sets only the milestone would otherwise leave the
+      // other flag standing.
+      if (taskImpl.isEffortDriven && (taskImpl.isMilestone || taskImpl.isSupertask)) {
+        taskImpl.setEffortDriven(false)
+        taskUpdateBuilder?.setEffortDriven(true, false)
       }
       criticalFlagChange.ifChanged {
         taskImpl.isCritical = it
@@ -319,6 +334,38 @@ internal open class MutatorImpl(
     }
   }
 
+  /**
+   * The duration of an effort driven task follows from its effort and assignments, so it is set here, in the same
+   * commit and thus in the same undo step as the change which asked for it. A duration set by hand is replaced, and
+   * so is the duration which a moved start would leave behind, because it keeps the end where it was. An end set by
+   * hand is taken back for the same reason: the end follows from the start and the derived duration.
+   */
+  private fun deriveDurationFromEffort() {
+    if (!(effortChange.hasChange() || effortDrivenChange.hasChange() || myDurationChange.hasChange() || myStartChange.hasChange() || myEndChange.hasChange())) {
+      return
+    }
+    val isMilestone = milestoneChange.newValueOrElse { taskImpl.isMilestone }
+    if (!effortDrivenChange.newValueOrElse { taskImpl.isEffortDriven } || isMilestone || taskImpl.isSupertask) {
+      return
+    }
+    val effort = effortChange.newValueOrElse { EffortValue(taskImpl.effort) }.effort
+    // A task without an effort is a bug: there is nothing to derive from. One whose assignments make nothing
+    // available keeps the duration it has. Both checks belong to the caller, not to the function.
+    if (effort == null || !isDurationDerivable(taskImpl.assignments.asIterable())) {
+      return
+    }
+    // Drop what was asked for, then derive: setDuration refuses a duration from a caller now, because a caller
+    // must not set the duration of an effort driven task. Moving the end along is its job.
+    myDurationChange.clear()
+    myEndChange.clear()
+    val length = derivedDuration() ?: return
+    setDurationInternal(length)
+    if (myStartChange.hasChange() && !myEndChange.hasChange()) {
+      // The derived duration may be the stored one, which setDuration takes for no change and leaves the end alone.
+      setEnd(CalendarFactory.createGanttCalendar(taskImpl.shiftDate(getStart().time, length)))
+    }
+  }
+
   override fun getThird(): GanttCalendar? = myThirdChange.newValueOrElse {
     EarliestStartValue(taskImpl.myThird, taskImpl.thirdDateConstraint == 1)
   }.startDate
@@ -349,10 +396,50 @@ internal open class MutatorImpl(
   }
 
   override fun setDuration(length: TimeDuration) {
+    if (taskImpl.rejectsDurationChange()) {
+      // An effort driven task takes its duration from its effort, so what a caller asks for would be replaced at
+      // commit time anyway. Ignoring it here leaves the duration unchanged, as the request demands.
+      return
+    }
     // If duration of task was set to 0 or less do not change it
     if (length.length <= 0) {
       return
     }
+    setDurationInternal(length)
+  }
+
+  /**
+   * Sets the duration the effort driven task derives from its effort and assignments, in this commit and thus in
+   * the same undo step as the change which asked for it. This is the only way in for an effort driven task.
+   * A derived duration of zero is kept: a zero effort gives zero days of work.
+   * A task which is not effort driven, is a milestone or a supertask, has no effort or whose assignments make
+   * nothing available keeps the duration it has.
+   */
+  override fun updateEffortDrivenDuration() {
+    val length = derivedDuration() ?: return
+    require(length.length >= 0) { "A derived duration cannot be negative, it was $length" }
+    setDurationInternal(length)
+  }
+
+  /**
+   * The duration this task derives from its effort and assignments, or null when there is nothing to derive:
+   * the task is not effort driven, is a milestone or a supertask, has no effort -- a bug -- or its assignments
+   * make nothing available. One place for the rule, used by [updateEffortDrivenDuration] and by the commit.
+   */
+  private fun derivedDuration(): TimeDuration? {
+    if (!effortDrivenChange.newValueOrElse { taskImpl.isEffortDriven }
+        || milestoneChange.newValueOrElse { taskImpl.isMilestone } || taskImpl.isSupertask) {
+      return null
+    }
+    val effort = effortChange.newValueOrElse { EffortValue(taskImpl.effort) }.effort ?: return null
+    val assignments = taskImpl.assignments.asIterable()
+    if (!isDurationDerivable(assignments)) {
+      return null
+    }
+    return effortDrivenDurationDays(effort, assignments)
+  }
+
+  private fun setDurationInternal(length: TimeDuration) {
     if (myDurationChange.setValue(length)) {
       val newEnd = CalendarFactory.createGanttCalendar(taskImpl.shiftDate(getStart().time, length))
       setEnd(newEnd)

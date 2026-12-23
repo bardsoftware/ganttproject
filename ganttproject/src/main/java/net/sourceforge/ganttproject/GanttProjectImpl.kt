@@ -49,6 +49,7 @@ import net.sourceforge.ganttproject.roles.RoleManager
 import net.sourceforge.ganttproject.storage.LazyProjectDatabaseProxy
 import net.sourceforge.ganttproject.storage.ProjectDatabase
 import net.sourceforge.ganttproject.task.*
+import net.sourceforge.ganttproject.task.algorithm.EffortDrivenTrigger
 import net.sourceforge.ganttproject.task.event.createTaskListenerWithTimerBarrier
 import java.awt.Color
 import java.io.IOException
@@ -103,6 +104,7 @@ open class GanttProjectImpl @JvmOverloads constructor(
 
   init {
     myCalendar.addListener { setModified() }
+    humanResourceManager.addView(EffortDrivenTrigger(this.taskManager))
   }
 
   override fun setModified() {
@@ -272,6 +274,11 @@ internal class DefaultTaskColorOption internal constructor(defaultColor: Color) 
 internal fun (IGanttProject).restoreProject(fromDocument: Document, listeners: List<ProjectEventListener>) {
   restoreProject(listeners) {
     fromDocument.read()
+    // The document was read with the events off, and a read no longer derives anything: on the opening path that
+    // happens in ProjectOpenStrategy.openFileAsIs, from which a restore does not come. Undo restores the document
+    // it saved before the change and expects the durations of effort driven tasks to follow from it again, so this
+    // path derives its own.
+    taskManager.algorithmCollection.effortDrivenDurationAlgorithm.run()
   }
 }
 

@@ -66,13 +66,21 @@ class ResourceActionSet(
 fun deleteAssignments(assignmentContext: AssignmentContext, uiFacade: UIFacade, actionDescription: String) {
   assignmentContext.resourceAssignments?.let { assignments ->
     uiFacade.undoManager.undoableEdit(actionDescription) {
-      assignments.forEach { assignment ->
-        assignment.delete()
-        assignment.task.assignmentCollection.deleteAssignment(assignment.resource)
-      }
+      assignments.forEach { removeAssignment(it) }
       uiFacade.refresh()
     }
   }
+}
+
+/**
+ * Removes an assignment from both sides, the task first. Only then the resource side reports the change, so that
+ * whoever listens to `resourceAssignmentsChanged` sees a task which no longer holds the assignment. Removing the
+ * task side last would report a change while the task still counts the resource, which is what the assignment
+ * collection used to do by firing on its own.
+ */
+fun removeAssignment(assignment: ResourceAssignment) {
+  assignment.task.assignmentCollection.deleteAssignment(assignment.resource)
+  assignment.delete()
 }
 
 /**
