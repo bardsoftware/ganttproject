@@ -463,9 +463,45 @@ class DialogControllerFx(private val dialogPane: DialogPaneExt, private val dial
         ButtonType.CANCEL, ButtonType.CLOSE -> btn.styleClass.addAll("btn-regular", "secondary")
       }
       code(btn)
+      deferActionEvent(btn)
       return btn
     }
     return null
+  }
+
+  /**
+   * Postpones the button's action event to the next JavaFX pulse.
+   *
+   * This is a workaround for a crash in the JavaFX GTK port (JDK-8301219, fixed in JavaFX 22
+   * but not backported to the JavaFX 21 updates). When a button is fired with the Enter key,
+   * e.g. the default OK button of a dialog, the dialog window is hidden synchronously while
+   * the native key event is still being dispatched. The native window context may then be
+   * freed while Glass is still delivering key events to it, which crashes the JVM with SIGSEGV.
+   * Re-firing the button from Platform.runLater ensures the window is closed only after the
+   * key event dispatch has completed.
+   *
+   * The filter is installed after the button setup code, so that filters installed by that
+   * code which consume the event (e.g. in Wizard) take precedence and run synchronously.
+   */
+  private fun deferActionEvent(button: Button) {
+    var reposting = false
+    button.addEventFilter(ActionEvent.ACTION) { evt ->
+      if (!reposting && !evt.isConsumed) {
+        evt.consume()
+        Platform.runLater {
+          // The dialog may have been closed by other means (e.g. Escape or a second Enter)
+          // while this action was waiting in the queue.
+          if (dialog.isShowing) {
+            reposting = true
+            try {
+              button.fire()
+            } finally {
+              reposting = false
+            }
+          }
+        }
+      }
+    }
   }
 
   override fun setupButton(action: GPAction, code: (Button) -> Unit): Button? {
