@@ -125,6 +125,8 @@ public class TaskImpl implements Task {
 
   private boolean critical;
 
+  private Integer myTotalFloat;
+
   private List<TaskActivity> myMilestoneActivity;
 
   private final CostImpl myCost = new CostImpl();
@@ -775,6 +777,16 @@ public class TaskImpl implements Task {
   @Override
   public boolean isCritical() {
     return this.critical;
+  }
+
+  @Override
+  public void setTotalFloat(Integer totalFloat) {
+    myTotalFloat = totalFloat;
+  }
+
+  @Override
+  public Integer getTotalFloat() {
+    return myTotalFloat;
   }
 
   @Override

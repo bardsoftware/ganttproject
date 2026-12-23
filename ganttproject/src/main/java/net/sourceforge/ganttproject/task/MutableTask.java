@@ -68,6 +68,9 @@ public interface MutableTask {
    */
   void setCritical(boolean critical);
 
+  /** Sets the total float which TaskManager got from a CriticalPathAlgorithm, or null to clear it. */
+  void setTotalFloat(Integer totalFloat);
+
   void setProjectTask(boolean projectTask);
 
   void setCost(Task.Cost cost);
