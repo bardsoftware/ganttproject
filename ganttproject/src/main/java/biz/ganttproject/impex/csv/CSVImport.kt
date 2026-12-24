@@ -125,6 +125,110 @@ internal class CsvRecordImpl(private val myRecord: CSVRecord) : SpreadsheetRecor
 
 }
 
+/**
+ * This is a SpreadsheetReader implementation for the "fixed width" CSV option.
+ * It expects cells padded with spaces to a common width, with no delimiter or quote
+ * characters, as written by [FixedWidthWriterImpl]. The width is inferred from the
+ * input: it must divide the length of every non-blank line, and of all such candidate
+ * widths we pick the one which splits the first non-blank line into the most known
+ * header names.
+ */
+class FixedWidthReaderImpl(
+  inputStream: InputStream,
+  headers: List<String>?,
+  knownFieldNames: Set<String>
+) : SpreadsheetReader {
+  private val myReader = inputStream.bufferedReader(Charsets.UTF_8)
+  private val myRecords: List<SpreadsheetRecord>
+
+  init {
+    val lines = myReader.readLines().map { it.removePrefix("\uFEFF") }
+    val width = inferWidth(lines, knownFieldNames)
+    val headerMap = headers?.mapIndexed { idx, name -> name to idx }?.toMap() ?: emptyMap()
+    myRecords = lines.map { line ->
+      val cells = if (width == 0) emptyList() else line.chunked(width).map { it.trim() }
+      FixedWidthRecordImpl(cells, headerMap)
+    }
+  }
+
+  override fun close() {
+    myReader.close()
+  }
+
+  override fun iterator(): Iterator<SpreadsheetRecord> = myRecords.iterator()
+
+  private fun inferWidth(lines: List<String>, knownFieldNames: Set<String>): Int {
+    val nonBlank = lines.filter { it.isNotBlank() }
+    if (nonBlank.isEmpty()) {
+      return 0
+    }
+    val gcd = nonBlank.map { it.length }.reduce { a, b -> gcd(a, b) }
+    val firstLine = nonBlank.first()
+    // The true width splits the header line into known field names. A multiple of it
+    // merges adjacent names, and a divisor splits them into fragments, so the candidate
+    // with the most known names wins. If no candidate matches any known name, we fall
+    // back to the greatest common divisor of the line lengths.
+    val candidates = (gcd downTo 1).filter { gcd % it == 0 }
+    val best = candidates
+      .map { width -> width to firstLine.chunked(width).count { it.trim() in knownFieldNames } }
+      .filter { it.second > 0 }
+      .maxByOrNull { it.second }
+    return best?.first ?: gcd
+  }
+
+  private fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
+}
+
+/**
+ * This is an implementation of SpreadsheetRecord over a row of fixed-width cells.
+ */
+internal class FixedWidthRecordImpl(
+  private val myValues: List<String>,
+  private val myHeaderMap: Map<String, Int>
+) : SpreadsheetRecord {
+  override fun getType(name: String) = if (isMapped(name)) CustomPropertyClass.TEXT else null
+  override fun getType(idx: Int) = if (idx >= 0 && idx < myValues.size) CustomPropertyClass.TEXT else null
+
+  override fun get(name: String): String? = myHeaderMap[name]?.let { get(it) }
+  override fun get(idx: Int): String? = myValues.getOrNull(idx)
+
+  override fun getDouble(name: String): Double? = get(name)?.toDoubleOrNull()
+  override fun getDouble(idx: Int): Double? = get(idx)?.toDoubleOrNull()
+
+  override fun getDate(name: String): Date? = get(name)?.let {
+    if (it.isBlank()) {
+      Date()
+    } else {
+      GanttCSVOpen.language.parseDate(it)
+    }
+  }
+
+  override fun getDate(idx: Int): Date? = get(idx)?.let {
+    if (it.isBlank()) {
+      Date()
+    } else {
+      GanttCSVOpen.language.parseDate(it)
+    }
+  }
+
+  override fun getInt(name: String): Int? = get(name)?.toIntOrNull()
+  override fun getInt(idx: Int): Int? = get(idx)?.toIntOrNull()
+
+  override fun getBigDecimal(name: String): BigDecimal? = get(name)?.toBigDecimalOrNull()
+  override fun getBigDecimal(idx: Int): BigDecimal? = get(idx)?.toBigDecimalOrNull()
+
+  override fun getBoolean(name: String): Boolean? = get(name)?.toBoolean()
+  override fun getBoolean(idx: Int): Boolean? = get(idx)?.toBoolean()
+
+  override fun isEmpty(): Boolean = myValues.all { it.isBlank() }
+
+  override fun isMapped(name: String): Boolean = myHeaderMap.containsKey(name)
+
+  override fun isSet(name: String): Boolean = myHeaderMap[name]?.let { it < myValues.size } ?: false
+
+  override fun iterator(): Iterator<String?> = myValues.iterator()
+}
+
 typealias CustomPropertyReceiver = (CustomPropertyDefinition, String?) -> Unit
 /**
  * Looks for the values of the specified custom properties in the current record,

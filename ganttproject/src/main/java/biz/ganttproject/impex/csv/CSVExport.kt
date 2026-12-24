@@ -90,6 +90,65 @@ class CsvWriterImpl @JvmOverloads constructor(
 }
 
 /**
+ * This is an implementation of SpreadsheetWriter for the "fixed width" CSV option.
+ * Every cell is padded with spaces to the width of the longest cell, and no delimiter
+ * or quote characters are written. Since the width is not known until all values are
+ * printed, the records are buffered and written to the stream on [close].
+ */
+class FixedWidthWriterImpl @JvmOverloads constructor(
+  private val stream: OutputStream, private val addBom: Boolean = false) : SpreadsheetWriter {
+  private val myRows = mutableListOf<List<String>>()
+  private var myCurrentRow = mutableListOf<String>()
+
+  override fun print(value: String?) {
+    myCurrentRow.add(value ?: "")
+  }
+
+  override fun print(value: Int?) {
+    print(value?.toString())
+  }
+
+  override fun print(value: Double?) {
+    print(value?.toString())
+  }
+
+  override fun print(value: BigDecimal?) {
+    print(value?.toString())
+  }
+
+  override fun print(value: GanttCalendar?) {
+    print(value?.toString())
+  }
+
+  override fun print(value: Boolean?) {
+    print(value?.toString())
+  }
+
+  override fun println() {
+    myRows.add(myCurrentRow)
+    myCurrentRow = mutableListOf()
+  }
+
+  @Throws(IOException::class)
+  override fun close() {
+    if (myCurrentRow.isNotEmpty()) {
+      println()
+    }
+    val width = myRows.flatten().maxOfOrNull { it.length } ?: 0
+    val writer = OutputStreamWriter(stream, Charsets.UTF_8)
+    if (addBom) {
+      writer.write('\ufeff'.toInt())
+    }
+    myRows.forEach { row ->
+      writer.write(row.joinToString(separator = "") { it.padStart(width) })
+      writer.write("\n")
+    }
+    writer.flush()
+    writer.close()
+  }
+}
+
+/**
  * Prints the values of the specified custom property definitions using the following rules:
  * - the order of printing is the same as the order of definitions in the defs list
  * - if some value is missing, it is replaced with null as String
