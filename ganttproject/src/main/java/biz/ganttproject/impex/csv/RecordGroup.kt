@@ -99,6 +99,9 @@ open class RecordGroup {
   val customFields: Collection<String>?
     get() = myCustomFields
 
+  val fields: Set<String>
+    get() = myFields
+
   override fun toString(): String {
     return myName
   }

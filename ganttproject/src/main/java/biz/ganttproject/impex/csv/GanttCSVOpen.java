@@ -40,8 +40,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -218,6 +220,13 @@ public class GanttCSVOpen {
   private SpreadsheetReader createReader(InputStream is, List<String> headers) throws IOException {
     switch (myFormat) {
       case CSV:
+        if (myCsvOptions != null && myCsvOptions.bFixedSize) {
+          Set<String> knownFieldNames = new HashSet<>();
+          for (RecordGroup group : myRecordGroups) {
+            knownFieldNames.addAll(group.getFields());
+          }
+          return new FixedWidthReaderImpl(is, headers, knownFieldNames);
+        }
         return new CsvReaderImpl(is, createCSVFormat(headers));
       case XLS:
         return new XlsReaderImpl(is, headers);

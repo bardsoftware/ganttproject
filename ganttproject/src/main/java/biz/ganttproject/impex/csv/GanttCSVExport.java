@@ -107,6 +107,9 @@ public class GanttCSVExport {
 
 
   private SpreadsheetWriter getCsvWriter(OutputStream stream) throws IOException {
+    if (myCsvOptions.bFixedSize) {
+      return new FixedWidthWriterImpl(stream, myCsvOptions.getBomOption().getValue());
+    }
     return new CsvWriterImpl(stream, getCSVFormat(), myCsvOptions.getBomOption().getValue());
   }
 
