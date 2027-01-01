@@ -28,9 +28,14 @@ import net.sf.mpxj.reader.ProjectReader;
 import net.sourceforge.ganttproject.*;
 import net.sourceforge.ganttproject.util.collect.Pair;
 import org.w3c.util.DateParser;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
 
 import javax.xml.XMLConstants;
+import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.parsers.SAXParserFactory;
 import javax.xml.transform.*;
+import javax.xml.transform.sax.SAXSource;
 import javax.xml.transform.sax.SAXTransformerFactory;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
@@ -87,6 +92,23 @@ class ProjectFileImporter {
       throw new RuntimeException(e);
     }
   }
+
+  /**
+   * Creates a source which rejects any XML with a DOCTYPE declaration. MS Project files have no DOCTYPE, and allowing it
+   * opens the door to XXE attacks.
+   */
+  private static Source createSecureSource(File inputFile) throws IOException {
+    try {
+      SAXParserFactory parserFactory = SAXParserFactory.newInstance();
+      parserFactory.setNamespaceAware(true);
+      parserFactory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+      parserFactory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+      return new SAXSource(parserFactory.newSAXParser().getXMLReader(), new InputSource(inputFile.toURI().toASCIIString()));
+    } catch (ParserConfigurationException | SAXException e) {
+      throw new IOException("Failed to create a secure XML parser", e);
+    }
+  }
+
   private static InputStream createPatchedStream(final File inputFile) throws TransformerConfigurationException,
       TransformerFactoryConfigurationError, IOException {
     final Transformer transformer = ourFactory.newTransformer(
@@ -95,9 +117,11 @@ class ProjectFileImporter {
 
     ByteArrayOutputStream transformationOut = new ByteArrayOutputStream();
     try {
-      transformer.transform(new StreamSource(inputFile), new StreamResult(transformationOut));
+      transformer.transform(createSecureSource(inputFile), new StreamResult(transformationOut));
     } catch (TransformerException e) {
-      GPLogger.log(new RuntimeException("Failed to transform file=" + inputFile.getAbsolutePath(), e));
+      // The output is incomplete at this point, so there is no sense in passing it to the reader.
+      Throwable cause = e.getCause() == null ? e : e.getCause();
+      throw new IOException(cause.getMessage(), e);
     }
 
     return new ByteArrayInputStream(transformationOut.toByteArray());
@@ -131,7 +155,7 @@ class ProjectFileImporter {
     } catch (TransformerFactoryConfigurationError e) {
       throw new MPXJException("Failed to create a transformer factory");
     } catch (IOException | RuntimeException e) {
-      throw new MPXJException("Failed to read input file=" + myForeignFile.getAbsolutePath(), e);
+      throw new MPXJException("Failed to read input file=" + myForeignFile.getAbsolutePath() + "<br>" + e.getMessage(), e);
     }
     var result = new ProjectFileImporterImpl(pf, myNativeProject).run();
     result.getSingleValueCustomPropertyNames().forEach(this::hideCustomColumn);
