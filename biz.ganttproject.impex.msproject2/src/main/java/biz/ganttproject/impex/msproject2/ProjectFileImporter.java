@@ -29,6 +29,7 @@ import net.sourceforge.ganttproject.*;
 import net.sourceforge.ganttproject.util.collect.Pair;
 import org.w3c.util.DateParser;
 
+import javax.xml.XMLConstants;
 import javax.xml.transform.*;
 import javax.xml.transform.sax.SAXTransformerFactory;
 import javax.xml.transform.stream.StreamResult;
@@ -76,9 +77,19 @@ class ProjectFileImporter {
     myForeignFile = foreignProjectFile;
   }
 
+  private static TransformerFactory ourFactory = SAXTransformerFactory.newInstance();
+  static {
+    try {
+      ourFactory.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true);
+      ourFactory.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD, "");
+      ourFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
+    } catch (Exception e) {
+      throw new RuntimeException(e);
+    }
+  }
   private static InputStream createPatchedStream(final File inputFile) throws TransformerConfigurationException,
       TransformerFactoryConfigurationError, IOException {
-    final Transformer transformer = SAXTransformerFactory.newInstance().newTransformer(
+    final Transformer transformer = ourFactory.newTransformer(
         new StreamSource(ProjectFileImporter.class.getResourceAsStream("/mspdi_fix.xsl")));
     transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
 
